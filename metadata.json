@@ -1,0 +1,6 @@
+{
+  "name": "Axiom Tutor",
+  "description": "AI-powered STEM lecture note to practice quiz tutor with step-by-step derivations, aligned with UN SDG 4: Quality Education.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
