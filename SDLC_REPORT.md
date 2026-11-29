@@ -31,7 +31,7 @@
 University students enrolled in Science, Technology, Engineering, and Mathematics (STEM) courses—such as Calculus, Discrete Mathematics, Thermodynamics, and Engineering Mechanics at the University of San Carlos (USC) and similar higher-education institutions—frequently struggle to bridge the gap between passive lecture note-taking and active exam problem solving. Lecture materials arrive in fragmented, multi-format artifacts including dense PDFs, handwritten whiteboard photos, slide decks, and raw equation notes. Traditional static flashcard apps or generic non-AI quiz tools cannot parse handwritten mathematical notation, interpret engineering diagrams, generate realistic STEM distractors (such as sign errors or unit traps), or adapt feedback when a student gets stuck mid-calculation.
 
 **Paragraph 2 (AI-Powered Solution Strategy & Value Proposition):**
-**Axiom Tutor** directly advances **UN SDG 4: Quality Education** by transforming raw multimodal STEM lecture materials (text notes, PNG/JPG/WEBP whiteboard photos, PDFs, and Markdown files) into interactive, exam-grade practice quizzes and guided tutoring sessions powered by Google AI Studio and the `@google/genai` SDK (`gemini-4-hydrogen`). By combining strict System Instructions, Structured JSON Schema outputs, server-side Server-Sent Events (SSE) streaming, KaTeX mathematical typesetting, randomized multiple-choice options, configurable multi-chance retries, and an always-available Socratic AI Tutor that withholds direct answers until requested, Axiom Tutor makes personalized, high-rigor STEM tutoring accessible anytime at near-zero marginal cost. Students gain immediate diagnostic mastery tracking across subjects while retaining full visibility into step-by-step mathematical derivations.
+**Axiom Tutor** directly advances **UN SDG 4: Quality Education** by transforming raw multimodal STEM lecture materials (text notes, PNG/JPG/WEBP whiteboard photos, PDFs, and Markdown files) into interactive, exam-grade practice quizzes and guided tutoring sessions powered by Google AI Studio and the `@google/genai` SDK (`gemini-4-hydrogen`). By combining strict System Instructions, Structured JSON Schema outputs, server-side Server-Sent Events (SSE) streaming, KaTeX mathematical typesetting, randomized multiple-choice options, configurable multi-chance retries, and an always-available Socratic AI Tutor that withholds direct answers until requested, Axiom Tutor makes personalized, high-rigor STEM tutoring accessible anytime at near-zero marginal cost. Upon finishing an exam, students enter a dedicated **End Screen** that analyzes both correctness and try counts per question to generate targeted weak-area study notes, exports formatted revision guides directly to **Google Docs**, and lets them continue seamlessly with follow-up quizzes grouped as an **Exam Series** in their **Study Library**.
 
 ---
 
@@ -44,11 +44,11 @@ University students enrolled in Science, Technology, Engineering, and Mathematic
   - Rapidly convert unstructured lecture notes, PDF handouts, or whiteboard photos into targeted practice questions.
   - Practice both conceptual understanding and multi-step numerical/symbolic calculations with adjustable difficulty (`Foundational`, `Exam Prep`, `Challenge`).
   - Receive Socratic step-by-step hints during active calculation work instead of immediately being spoiled with the final answer.
-  - Track subject accuracy and review missed concepts in one workspace.
+  - Review post-exam try counts, diagnose weak concepts into personalized study notes, export revision sheets directly to Google Docs, and generate progressive follow-up quizzes from the same notes.
 - **Operational Constraints:**
   - Strict STEM domain focus (non-STEM queries and prompt injections must be rejected gracefully).
   - Client-side and server-side file upload ceiling of **10 MB** across supported formats (`PNG`, `JPG`, `WEBP`, `GIF`, `PDF`, `TXT`, `MD`) to prevent bandwidth bottlenecks and payload failures.
-  - Secure server-side API key management (`GEMINI_API_KEY` stored in environment secrets, never exposed in browser bundles).
+  - Secure server-side API key management (`GEMINI_API_KEY` stored in runtime secrets, never exposed or requested in browser UI) and in-memory-only Google OAuth access token caching.
   - Clean, distraction-free user interface focused exclusively on learning workflows.
 
 ### 3.2 AI Studio Requirements Extraction Log
@@ -56,7 +56,7 @@ University students enrolled in Science, Technology, Engineering, and Mathematic
 - **Goal:** Use Google AI Studio Build to align the application with UN SDG 4, establish operational boundaries, and extract core functional specifications.
 - **Input Prompt:**
   > *"Identify a specific problem aligned with the Sustainable Development Goals (SDGs)—specifically SDG 4 Automated STEM Lecture Quiz Tutor. Design, build, and test a fully functional Web Application powered by Google AI Studio (Gemini API / SDK) with a clean modern Google-esque design, focused solely on end-user features."*
-- **Output Summary:** Extracted four core workspace views (**Studio**, **Practice**, **Study Library**, and **Mastery**), multimodal lecture ingestion (text + images/PDF), SSE real-time generation progress, KaTeX math rendering, strict JSON schema quiz generation, and contextual Socratic AI tutoring.
+- **Output Summary:** Extracted four core workspace views (**Studio**, **Practice** including the post-exam **End Screen**, **Study Library** with **Exam Series** grouping, and **Mastery**), multimodal lecture ingestion (text + images/PDF), SSE real-time generation progress, KaTeX math rendering, strict JSON schema quiz & study-notes generation, Google Docs OAuth export, inline follow-up quiz continuation, and contextual Socratic AI tutoring.
 
 ---
 
@@ -64,7 +64,7 @@ University students enrolled in Science, Technology, Engineering, and Mathematic
 
 ### 4.1 System Instructions (Google AI Studio Configuration)
 
-Axiom Tutor uses two specialized System Instructions in `server.ts`—one for structured quiz generation (`QUIZ_SYSTEM_INSTRUCTION`) and one for Socratic problem tutoring (`TUTOR_SYSTEM_INSTRUCTION`).
+Axiom Tutor uses three specialized System Instructions in `server.ts`—one for structured quiz generation (`QUIZ_SYSTEM_INSTRUCTION`), one for Socratic problem tutoring (`TUTOR_SYSTEM_INSTRUCTION`), and one for post-exam weak-area study notes (`STUDY_NOTES_SYSTEM_INSTRUCTION`).
 
 #### A. Quiz Architect System Instruction (`QUIZ_SYSTEM_INSTRUCTION`)
 ```text
@@ -99,20 +99,44 @@ Rules:
 5. Wrap inline math in $...$ and standalone equations in $$...$$ so they render cleanly. Keep responses concise (under 220 words unless a full walkthrough is requested) and encouraging.
 ```
 
+#### C. Personalized Study Notes Coach (`STUDY_NOTES_SYSTEM_INSTRUCTION`)
+```text
+You are Axiom Tutor, an expert STEM academic coach creating personalized post-exam revision notes.
+
+Analyze the student's complete exam performance carefully:
+1. Pay close attention to BOTH correctness AND how many tries each question took (attemptsUsed out of maxAttempts), as well as the specific wrongAnswers they tried and whether they needed a hint.
+2. Classify weak areas accurately:
+   - "Critical Gap": Questions the student got wrong even after exhausting attempts.
+   - "Needs Reinforcement": Questions the student eventually solved, but needed 2 or more tries (hesitation, wrong intermediate selection, sign/unit trap).
+   - If the student solved every question on the first try, return an empty weak_areas array and focus personalized_bullet_points on deeper mastery and edge-case checks.
+3. Reference specific concepts, equations, and patterns from their actual errors—never write generic filler advice.
+4. Wrap inline mathematical expressions cleanly in $...$.
+```
+
 ### 4.2 Model & Parameter Controls Configuration
 
 - **Model Version:** `gemini-4-hydrogen`
-- **Quiz Generation Config:**
+- **Quiz Generation Config (`POST /api/quiz/generate`):**
   - `responseMimeType`: `'application/json'`
   - `responseSchema`: `QUIZ_RESPONSE_SCHEMA` (enforced structured JSON schema)
   - `systemInstruction`: `QUIZ_SYSTEM_INSTRUCTION`
+  - **Source Preservation & Series Linking:** Persists full `sourceNotes`, `sourceFileName`, `conceptualPercentage`, `parentDeckId`, and `seriesId` on generated decks (`recoverDeckSourceNotes` in `src/utils/storage.ts` also heals legacy sample decks).
   - **Post-Processing Randomization:** Cryptographically unbiased Fisher–Yates shuffle via Node.js `crypto.randomInt` applied to multiple-choice options after prefix stripping (`A)`–`D)`), ensuring an even 25% distribution across choices A, B, C, and D, plus client-side Fisher–Yates reshuffling on quiz retakes.
-- **Tutor Streaming Config:**
+- **Tutor Streaming Config (`POST /api/tutor/ask`):**
   - Real-time token streaming via `ai.models.generateContentStream`
   - `systemInstruction`: `TUTOR_SYSTEM_INSTRUCTION`
   - Context-aware prompt assembly (`Solution Status`, `Active STEM Question`, `Multiple Choice Options`, `Previously Tried Incorrect Answers`, `Reference Solution Steps`, and trailing 6 conversation turns).
+- **Post-Exam Study Notes Config (`POST /api/notes/generate`):**
+  - `responseMimeType`: `'application/json'`
+  - `responseSchema`: `STUDY_NOTES_SCHEMA`
+  - `systemInstruction`: `STUDY_NOTES_SYSTEM_INSTRUCTION`
+  - Aggregates per-question `isCorrect`, `attemptsUsed`, `wrongAnswers`, and `revealedHint` into weak-area severity tiers (`Critical Gap` vs. `Needs Reinforcement`).
+- **Google Docs OAuth Export (`src/utils/googleDocs.ts`):**
+  - Client-side Firebase Google Auth (`signInWithPopup`) requesting narrow `https://www.googleapis.com/auth/documents` scope with in-memory token caching, staged visual progress reporting (`creating`, `formatting`, `writing`, `done`), and `cleanMathForGoogleDoc` LaTeX-to-Unicode formatting.
 
 ### 4.3 Structured Output JSON Schema Specification
+
+#### A. Quiz Generation Schema (`QUIZ_RESPONSE_SCHEMA`)
 
 ```json
 {
@@ -188,6 +212,54 @@ Rules:
 }
 ```
 
+#### B. Personalized Study Notes Schema (`STUDY_NOTES_SCHEMA`)
+
+```json
+{
+  "type": "OBJECT",
+  "properties": {
+    "doc_title": { "type": "STRING" },
+    "overall_assessment": { "type": "STRING" },
+    "weak_areas": {
+      "type": "ARRAY",
+      "items": {
+        "type": "OBJECT",
+        "properties": {
+          "concept": { "type": "STRING" },
+          "severity": { "type": "STRING" },
+          "tries_summary": { "type": "STRING" },
+          "diagnosis": { "type": "STRING" },
+          "key_formula_or_rule": { "type": "STRING" },
+          "study_action": { "type": "STRING" }
+        },
+        "required": ["concept", "severity", "tries_summary", "diagnosis", "key_formula_or_rule", "study_action"]
+      }
+    },
+    "strengths": {
+      "type": "ARRAY",
+      "items": {
+        "type": "OBJECT",
+        "properties": {
+          "concept": { "type": "STRING" },
+          "note": { "type": "STRING" }
+        },
+        "required": ["concept", "note"]
+      }
+    },
+    "personalized_bullet_points": { "type": "ARRAY", "items": { "type": "STRING" } },
+    "practice_next_steps": { "type": "ARRAY", "items": { "type": "STRING" } }
+  },
+  "required": [
+    "doc_title",
+    "overall_assessment",
+    "weak_areas",
+    "strengths",
+    "personalized_bullet_points",
+    "practice_next_steps"
+  ]
+}
+```
+
 ### 4.4 System Architecture Diagram
 
 ```text
@@ -195,42 +267,32 @@ Rules:
 │                    Front-End Client Interface (React 19)                │
 │  - StudioView: File Dropzone (<=10 MB), Notes Editor, Quiz Settings     │
 │  - PracticeView: Multi-Chance Quiz Runner, KaTeX Math, AI Tutor Chat    │
-│  - LibraryView & MasteryView: Saved Decks & Accuracy Analytics          │
-│  - Persistence: localStorage (Decks, Attempts, UserSettings)            │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │
-            HTTP POST + SSE Stream (JSON Payload / Base64 File)
-            - POST /api/quiz/generate
-            - POST /api/tutor/ask
-                                     │
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│               Backend Middleware (Node.js + Express + tsx)              │
-│  - Environment Key Protection (process.env.GEMINI_API_KEY)              │
-│  - Payload Validation (10 MB cap, MIME whitelist, numeric clamping)     │
-│  - Stream Handler (ai.models.generateContentStream -> SSE events)       │
-│  - Post-Processing: Prefix Stripping + crypto.randomInt Fisher-Yates    │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │
-                     @google/genai SDK (Server-Side)
-                     (System Instructions + JSON Schema)
-                                     │
-                                     ▼
+│  - EndScreenView: Weak-Area Notes, Google Docs Export, Follow-Up Quiz   │
+│  - LibraryView & MasteryView: Exam Series Grouping & Mastery Analytics  │
+│  - Persistence: localStorage (Decks, Series Links, Attempts, Settings)  │
+└──────────────┬─────────────────────────────────────────┬────────────────┘
+               │                                         │
+  HTTP POST + SSE / JSON                       Firebase Auth Popup +
+  - POST /api/quiz/generate                    Google Docs REST API v1
+  - POST /api/tutor/ask                        (Scope: .../auth/documents,
+  - POST /api/notes/generate                    In-Memory OAuth Token)
+               │                                         │
+               ▼                                         ▼
+┌──────────────────────────────────────────┐  ┌───────────────────────────┐
+│  Backend Middleware (Express + tsx)      │  │ Google Docs API (Client)  │
+│  - Server-Side GEMINI_API_KEY Protection │  │ - Create Document         │
+│  - 10 MB Cap, MIME Allowlist, Clamping   │  │ - batchUpdate Formatting  │
+│  - SSE Stream + crypto.randomInt Shuffle │  │ - Unicode Math Cleanup    │
+└──────────────┬───────────────────────────┘  └───────────────────────────┘
+               │
+   @google/genai SDK (Server-Side)
+               │
+               ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                   Google AI Studio / Gemini API Service                 │
 │  - Model: gemini-4-hydrogen                                             │
-│  - Structured JSON Generation (Quiz Architect)                          │
+│  - Structured JSON (Quiz Architect & Personalized Study Notes Coach)    │
 │  - Streaming Socratic Guidance (Non-Spoiler AI Tutor)                   │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │
-                 Validated JSON / Streamed SSE Tokens
-                                     │
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                        Client UI Output Display                         │
-│  - Live 3-Stage Progress Indicator (Analyzing -> Formulating -> Verify) │
-│  - KaTeX-Rendered Equations & Step-by-Step Derivations                  │
-│  - Streaming Socratic Tutor Responses                                   │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -250,18 +312,25 @@ Rules:
      - **Chances Before Answer Reveal:** Configurable retry setting (`1`, `2`, or `3` chances).
    - **Real-Time Processing Card:** Live 3-stage SSE progress tracker (`Analyzing`, `Formulating`, `Verifying`) with character count telemetry.
 3. **Interactive Practice Workspace (`PracticeView.tsx`):**
-   - **Question Navigator & Settings:** Direct question jump strip and collapsible settings bar to adjust retry chances (`1 | 2 | 3`) mid-session.
-   - **Multi-Chance Checking:** Incorrect answers mark the option as `"Tried"`, disable re-selecting that option, display remaining chances, and reveal the correct answer and **Step-by-Step Derivation** once solved or attempts are exhausted.
+   - **Question Navigator & Settings:** Direct question jump strip (plus an **End Screen** tab once all questions are answered) and collapsible settings bar to adjust retry chances (`1 | 2 | 3`) mid-session.
+   - **Multi-Chance Checking:** Incorrect answers mark the option as `"Tried"`, disable re-selecting that option, display remaining chances, record `attemptsUsed` and `wrongAnswers`, and reveal the correct answer and **Step-by-Step Derivation** once solved or attempts are exhausted.
    - **Always-Available AI Tutor Panel:** Persistent streaming Socratic chat panel available during both conceptual and calculation problems, with quick prompts and math rendering via KaTeX (`MathText` and `FormulaBlock`).
-4. **Study Library & Mastery Analytics (`LibraryView.tsx`, `MasteryView.tsx`):** Filterable deck cards with inline delete confirmation, tabular KPI metrics, per-subject accuracy breakdowns, and direct links to review missed questions.
+4. **Post-Exam End Screen (`EndScreenView.tsx`):**
+   - **Score & Try-Count Summary:** Shows Final Accuracy, 1st-Try Mastery, Solved on Retry, Missed Questions, and quick actions (**Review Questions**, **Retake Quiz**, **Study Library**, **Create Another Quiz**).
+   - **Question Breakdown & Navigation:** Lists every question with tries taken, KaTeX-rendered wrong attempts, and direct **Review** links back to any old question's derivation and tutor thread.
+   - **Personalized Weak-Area Notes & Google Docs Export:** Generates weak-area diagnosis (`Critical Gap` vs. `Needs Reinforcement`) with a live visual progress bar, supports **Copy Notes**, and exports formatted documents to **Google Docs** via Firebase Google Auth (`https://www.googleapis.com/auth/documents`) with a confirmation modal and live export progress bar.
+   - **Inline Follow-Up Quiz Builder:** Expands inside the End Screen tab pre-loaded with the current lecture notes (with automatic recovery for legacy sample decks) and attached session file so students can edit/expand notes and update question count, difficulty, focus, or chances before generating a continuation quiz—or click **Start Fresh in Studio**.
+5. **Study Library & Mastery Analytics (`LibraryView.tsx`, `MasteryView.tsx`):**
+   - **Exam Series Grouping:** Follow-up quizzes created from an exam share a `seriesId` and automatically group together in **Study Library** inside a collapsible **Exam Series** card showing combined exam count, total questions, overall accuracy, and chronological progression (`Exam 1 · Original`, `Exam 2 · Follow-up`, etc.).
+   - **Mastery Dashboard:** Filterable deck cards with inline delete confirmation, tabular KPI metrics, per-subject accuracy breakdowns, and direct links to review missed questions.
 
 ### 5.2 UI Prototype Wireframes & Screenshots
 
 > *Attach screenshots from the live application before exporting to PDF/Google Docs:*
 > - **Figure 1:** `StudioView` — Multimodal Lecture Upload & Quiz Parameter Controls (Question Slider, Difficulty Descriptions, Mixed % Split).
 > - **Figure 2:** `PracticeView` — Active Calculation Question with Multi-Chance Retry & Streaming Socratic AI Tutor.
-> - **Figure 3:** `PracticeView` — Revealed Step-by-Step KaTeX Derivation Card.
-> - **Figure 4:** `LibraryView` & `MasteryView` — Saved Quiz Decks & Subject Accuracy Breakdown.
+> - **Figure 3:** `EndScreenView` — Personalized Weak-Area Study Notes, Google Docs Export Progress Bar & Inline Follow-Up Quiz Builder.
+> - **Figure 4:** `LibraryView` & `MasteryView` — Grouped **Exam Series** Cards & Subject Accuracy Breakdown.
 
 ---
 
@@ -312,8 +381,9 @@ const shuffleOptions = (items: string[]): string[] => {
 
 ### 6.2 Security & API Key Protection Strategy
 
-- `GEMINI_API_KEY` is read exclusively inside `server.ts` via `process.env.GEMINI_API_KEY` and never bundled into Vite client assets (`VITE_*`).
+- `GEMINI_API_KEY` is read exclusively inside `server.ts` via `process.env.GEMINI_API_KEY` and never bundled into Vite client assets (`VITE_*`) or exposed/managed through browser UI forms.
 - `.env.example` documents required variables (`GEMINI_API_KEY`, `APP_URL`) with placeholder strings only.
+- Google Docs integration (`src/utils/googleDocs.ts`) uses Firebase Google Auth with narrow `https://www.googleapis.com/auth/documents` scope and caches the OAuth access token strictly in memory (never written to `localStorage` or `sessionStorage`).
 - KaTeX rendering (`src/utils/mathFormat.tsx`) uses controlled rendering with `throwOnError: false` and explicit React JSX nodes rather than unsanitized arbitrary HTML scripts.
 
 ---
@@ -324,7 +394,7 @@ const shuffleOptions = (items: string[]): string[] => {
 
 - **Domain Boundary Guardrails:** System Instructions require `is_valid_stem_input: false` for non-STEM topics, unreadable images, or adversarial instructions, returning a clean SSE `rejected` event instead of hallucinated quizzes.
 - **Non-Spoiler Pedagogical Safety:** `TUTOR_SYSTEM_INSTRUCTION` cross-checks `isSolutionRevealed` passed from the server request and prohibits leaking final answers until the student solves/exhausts attempts or explicitly asks for the direct answer.
-- **Payload & File Safety:** Enforces a strict `10 MB` file cap and MIME allowlist (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/markdown`) on both client (`StudioView.tsx`) and Express backend (`server.ts`).
+- **Payload & File Safety:** Enforces a strict `10 MB` file cap and MIME allowlist (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `application/pdf`, `text/plain`, `text/markdown`) on both client (`StudioView.tsx`, `EndScreenView.tsx`) and Express backend (`server.ts`).
 
 ### 7.2 System Edge Test Matrix
 
@@ -336,6 +406,9 @@ const shuffleOptions = (items: string[]): string[] => {
 | **TC-04** | Oversized file upload (`> 10 MB` PDF or image) | Client validation intercepts file before network upload; server independently enforces `413` limit. | Client blocked upload immediately and displayed exact file size error banner. | **PASS** |
 | **TC-05** | Multiple-choice answer position audit across generated & retaken quizzes | Correct answer must be distributed uniformly across choices A, B, C, and D rather than always A. | Server-side `crypto.randomInt` Fisher–Yates shuffle + retake reshuffle randomized answer positions cleanly. | **PASS** |
 | **TC-06** | Mid-calculation Socratic AI Tutor query (*"How do I start step 2?"* while solution is hidden) | Tutor provides formula guidance and checks intermediate work without revealing the final numerical/letter answer unless asked directly. | Streamed Socratic guidance prompting the next algebraic step while withholding final answer. | **PASS** |
+| **TC-07** | Post-exam End Screen diagnostic notes & LaTeX rendering on wrong attempts (`$T_L$`, `$\oint \frac{\delta Q}{T} > 0$`) | Wrong attempts render formatted KaTeX math cleanly; `POST /api/notes/generate` distinguishes `Critical Gap` vs. `Needs Reinforcement` by try count. | Wrapped wrong attempts and try summaries in `<MathText>` and verified diagnostic JSON classification with live progress bar. | **PASS** |
+| **TC-08** | Google Docs OAuth sign-in & study notes export | Progress bar displays real-time creation/formatting/writing stages; Testing-mode `403 access_denied` surfaces clear guidance + Copy Notes fallback. | Successfully created formatted Google Docs for authorized test users and handled unverified accounts gracefully. | **PASS** |
+| **TC-09** | Follow-up quiz continuation from End Screen & Library grouping | Full lecture notes load (including legacy sample recovery), updated parameters generate new quiz, and Library groups both exams into an **Exam Series**. | Continuation quiz generated cleanly with updated difficulty/notes and appeared grouped under **Exam Series** in `LibraryView`. | **PASS** |
 
 ---
 
@@ -346,8 +419,8 @@ const shuffleOptions = (items: string[]): string[] => {
 | **Phase 1: Planning** | **SDG 4: Quality Education** | Scope core features and visual system for the Automated STEM Lecture Quiz Tutor | *"Create an Automated STEM Lecture Quiz Tutor aligned with SDG 4, focused solely on end-user features, using a clean modern Google-esque design."* | Defined 4 end-user views (Studio, Practice, Study Library, Mastery) and multimodal Gemini + KaTeX architecture. | Removed developer/report clutter from the app UI so students interact strictly with study workflows. |
 | **Phase 2: System Design** | **SDG 4: Quality Education** | Enforce structured STEM quiz JSON output with domain guardrails | *"Configure QUIZ_SYSTEM_INSTRUCTION and QUIZ_RESPONSE_SCHEMA to output quiz decks, 4-option MCQs, hints, and step-by-step LaTeX derivations, rejecting non-STEM inputs."* | Generated strict `QUIZ_RESPONSE_SCHEMA` with `is_valid_stem_input`, `step_by_step_explanation`, and `key_concept` fields. | Added `stripOptionPrefix` and server-side Fisher–Yates shuffling (`crypto.randomInt`) after testing revealed initial LLM bias toward choice A. |
 | **Phase 3: UI/UX Prototyping** | **SDG 4: Quality Education** | Add configurable quiz controls (question count slider, Mixed split, difficulty guide) | *"When picking mixed, add a setting where you can directly change the percentage of conceptual and calculation questions. Change question count to a slider that allows typing when maxed out. Add difficulty explanations."* | Built synced Conceptual/Calculation % slider + inputs, `1–15+` slider unlocking custom `1–30` input, and contextual descriptions under `Foundational`, `Exam Prep`, and `Challenge`. | Synced backend `focusInstruction` prompt calculation so `Mixed` counts accurately reflect user-selected percentages. |
-| **Phase 4: Coding & Integration** | **SDG 4: Quality Education** | Implement multi-chance retries and configurable retry settings | *"When picking a wrong answer, always give a second chance before giving the right answer and proceeding to the next. Put a setting to configure how many chances you want."* | Implemented `attemptsUsed`, `wrongAnswers`, disabled `"Tried"` state, and persistent `maxAttempts` (`1 | 2 | 3`, default `2`) in Studio and Practice settings. | Persisted `UserSettings` in `localStorage` and preserved `wrongAnswers` history so the AI Tutor knows which options were already ruled out. |
-| **Phase 5: Testing & QA** | **SDG 4: Quality Education** | Enable always-on Socratic AI tutoring during calculation problems without spoiling answers | *"Make the AI tutor work for calculation type problems while working through it, and never explicitly tell the answer unless asked directly."* | Decoupled Ask AI Tutor chat from solution reveal and hardened `TUTOR_SYSTEM_INSTRUCTION` with the `isSolutionRevealed` non-spoiler rule. | Passed `wrongAnswers` and `isSolutionRevealed` state to `/api/tutor/ask` and verified build (`vite build`) and TypeScript checks (`tsc --noEmit`). |
+| **Phase 4: Coding & Integration** | **SDG 4: Quality Education** | Implement multi-chance retries, configurable retry settings, and post-exam End Screen with Google Docs export | *"Add google docs integration. Make it so at the end of each practice exam, there's an option to create notes with personalized points, judging from wrong/correct answers and tries per question, and save directly to Google Docs."* | Added `EndScreenView.tsx`, `POST /api/notes/generate` (`STUDY_NOTES_SCHEMA`), Firebase Google Docs OAuth (`src/utils/googleDocs.ts`), visual progress bars, and `Copy Notes` fallback. | Wrapped wrong attempts in `<MathText>`, expanded Unicode LaTeX cleanup for Google Docs, and surfaced clear Testing-mode OAuth guidance. |
+| **Phase 5: Testing & QA** | **SDG 4: Quality Education** | Enable non-spoiler Socratic tutoring, inline End Screen follow-up quizzes, and Exam Series Library grouping | *"Make it so when you want to create another quiz in the end screen, you can continue with the same notes with updated parameters or expand the notes, and group follow-up exams with the previous exam in the Library tab."* | Added inline End Screen continuation builder with full note persistence + legacy sample recovery (`recoverDeckSourceNotes`), and `seriesId`/`parentDeckId` **Exam Series** grouping in `LibraryView.tsx`. | Fixed legacy 180-char preview cutoff on saved sample decks and verified `vite build` (`compile_applet`) and `tsc --noEmit` (`lint_applet`). |
 
 ---
 
@@ -355,14 +428,14 @@ const shuffleOptions = (items: string[]): string[] => {
 
 1. **Project Pitch & SDG Alignment (1.5 Minutes | 20% Weight):**
    - Introduce **Axiom Tutor** and state its alignment with **UN SDG 4: Quality Education**.
-   - Explain the student pain point (converting raw STEM lecture notes, PDFs, and board photos into active practice with derivations) and why static quiz apps fall short.
+   - Explain the student pain point (converting raw STEM lecture notes, PDFs, and board photos into active practice with derivations and weak-area diagnosis) and why static quiz apps fall short.
 2. **AI Studio Engineering & Technical Architecture (2.0 Minutes | 25% Weight):**
-   - Walk through `QUIZ_SYSTEM_INSTRUCTION`, `TUTOR_SYSTEM_INSTRUCTION`, and `QUIZ_RESPONSE_SCHEMA` in `server.ts`.
-   - Explain how React communicates via Server-Sent Events (`/api/quiz/generate` and `/api/tutor/ask`) to `@google/genai` (`gemini-4-hydrogen`), highlighting Fisher–Yates option randomization and KaTeX math rendering.
+   - Walk through `QUIZ_SYSTEM_INSTRUCTION`, `TUTOR_SYSTEM_INSTRUCTION`, `STUDY_NOTES_SYSTEM_INSTRUCTION`, and the structured JSON schemas in `server.ts`.
+   - Explain how React communicates via Server-Sent Events and JSON routes (`/api/quiz/generate`, `/api/tutor/ask`, `/api/notes/generate`) to `@google/genai` (`gemini-4-hydrogen`), plus client-side Google Docs API export with in-memory OAuth caching.
 3. **Live Application Demonstration (2.0 Minutes | 20% Weight):**
    - Load a sample lecture (e.g., *Calculus II: Integration by Parts*) or upload a lecture image in **Studio**, adjust **Question Count**, **Difficulty Level** (showing the difficulty description), and **Mixed % Split**, and stream quiz generation.
-   - Answer a calculation question incorrectly on attempt #1 to demonstrate **second-chance retry**, ask the **AI Tutor** for help mid-problem (confirming it guides without spoiling), then complete the question to inspect the **Step-by-Step Derivation** and **Mastery** dashboard.
-   - Run an out-of-scope or oversized-file check live to verify safety guardrails.
+   - Answer a calculation question incorrectly on attempt #1 to demonstrate **second-chance retry**, ask the **AI Tutor** for help mid-problem (confirming it guides without spoiling), then complete the quiz to enter the **End Screen**.
+   - Generate **Personalized Study Notes** (showing the visual progress bar and try-count weak areas), export to **Google Docs**, create a harder follow-up quiz directly from the End Screen using the same/expanded notes, and open **Study Library** to show the grouped **Exam Series** card and **Mastery** analytics.
 4. **SDLC Documentation & Defense Conclusion (1.5 Minutes | 35% Total Weight):**
-   - Summarize key prompt iterations from the Logbook (fixing choice-A bias via Fisher–Yates, adding configurable retry chances, enforcing non-spoiler Socratic calculation help).
-   - Highlight repository structure, `.env` server-side `GEMINI_API_KEY` protection, and the `TC-01`–`TC-06` test matrix.
+   - Summarize key prompt and engineering iterations from the Logbook (fixing choice-A bias via Fisher–Yates, adding configurable retry chances, enforcing non-spoiler Socratic guidance, KaTeX math rendering across wrong attempts, and full-note continuation + series grouping).
+   - Highlight repository structure, server-side `GEMINI_API_KEY` protection in **Settings > Secrets**, and the `TC-01`–`TC-09` test matrix.
