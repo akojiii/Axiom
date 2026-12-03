@@ -124,46 +124,67 @@ export default function App() {
       let buffer = '';
       let generatedDeck: QuizDeck | null = null;
 
+      const processSseBlock = (block: string): QuizDeck | null => {
+        const trimmed = block.trim();
+        if (!trimmed) return null;
+        const lines = trimmed.split('\n');
+        const eventLine = lines.find((l) => l.startsWith('event:'));
+        const dataLines = lines
+          .filter((l) => l.startsWith('data:'))
+          .map((l) => l.slice(5).trim());
+        if (dataLines.length === 0) return null;
+
+        const eventType = eventLine ? eventLine.slice(6).trim() : 'message';
+        const payload = JSON.parse(dataLines.join('\n')) as {
+          stage?: string;
+          message?: string;
+          chars?: number;
+          deck?: QuizDeck;
+          reason?: string;
+          error?: string;
+        };
+
+        if (eventType === 'progress') {
+          setProgress({
+            stage: payload.stage ?? 'analyzing',
+            message: payload.message ?? 'Processing lecture notes...',
+            chars: payload.chars ?? 0,
+          });
+        } else if (eventType === 'complete' && payload.deck) {
+          return payload.deck;
+        } else if (eventType === 'rejected') {
+          throw new Error(
+            payload.reason ||
+              'Input could not be converted into a STEM quiz. Please provide clear math, science, or engineering notes.'
+          );
+        } else if (eventType === 'error') {
+          throw new Error(payload.error || 'Failed to generate quiz.');
+        }
+        return null;
+      };
+
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done) {
+          buffer += decoder.decode();
+          break;
+        }
         buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, '\n');
 
         const blocks = buffer.split('\n\n');
         buffer = blocks.pop() ?? '';
 
         for (const block of blocks) {
-          const lines = block.split('\n');
-          const eventLine = lines.find((l) => l.startsWith('event:'));
-          const dataLine = lines.find((l) => l.startsWith('data:'));
-          if (!dataLine) continue;
+          const maybeDeck = processSseBlock(block);
+          if (maybeDeck) generatedDeck = maybeDeck;
+        }
+      }
 
-          const eventType = eventLine ? eventLine.slice(6).trim() : 'message';
-          const payload = JSON.parse(dataLine.slice(5).trim()) as {
-            stage?: string;
-            message?: string;
-            chars?: number;
-            deck?: QuizDeck;
-            reason?: string;
-            error?: string;
-          };
-
-          if (eventType === 'progress') {
-            setProgress({
-              stage: payload.stage ?? 'analyzing',
-              message: payload.message ?? 'Processing lecture notes...',
-              chars: payload.chars ?? 0,
-            });
-          } else if (eventType === 'complete' && payload.deck) {
-            generatedDeck = payload.deck;
-          } else if (eventType === 'rejected') {
-            throw new Error(
-              payload.reason ||
-                'Input could not be converted into a STEM quiz. Please provide clear math, science, or engineering notes.'
-            );
-          } else if (eventType === 'error') {
-            throw new Error(payload.error || 'Failed to generate quiz.');
-          }
+      if (buffer.trim()) {
+        for (const block of buffer.replace(/\r\n/g, '\n').split('\n\n')) {
+          const maybeDeck = processSseBlock(block);
+          if (maybeDeck) generatedDeck = maybeDeck;
         }
       }
 

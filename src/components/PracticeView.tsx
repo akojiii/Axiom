@@ -264,29 +264,47 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       let buffer = '';
       let assembled = '';
 
+      const processSseBlock = (block: string) => {
+        const trimmed = block.trim();
+        if (!trimmed) return;
+        const lines = trimmed.split('\n');
+        const eventLine = lines.find((l) => l.startsWith('event:'));
+        const dataLines = lines
+          .filter((l) => l.startsWith('data:'))
+          .map((l) => l.slice(5).trim());
+        if (dataLines.length === 0) return;
+
+        const eventType = eventLine ? eventLine.slice(6).trim() : 'message';
+        const data = JSON.parse(dataLines.join('\n')) as { text?: string; error?: string };
+
+        if (eventType === 'token' && data.text) {
+          assembled += data.text;
+          setStreamingTutorReply(assembled);
+        } else if (eventType === 'error') {
+          throw new Error(data.error || 'Tutor stream interrupted.');
+        }
+      };
+
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done) {
+          buffer += decoder.decode();
+          break;
+        }
         buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, '\n');
 
         const blocks = buffer.split('\n\n');
         buffer = blocks.pop() ?? '';
 
         for (const block of blocks) {
-          const lines = block.split('\n');
-          const eventLine = lines.find((l) => l.startsWith('event:'));
-          const dataLine = lines.find((l) => l.startsWith('data:'));
-          if (!dataLine) continue;
+          processSseBlock(block);
+        }
+      }
 
-          const eventType = eventLine ? eventLine.slice(6).trim() : 'message';
-          const data = JSON.parse(dataLine.slice(5).trim()) as { text?: string; error?: string };
-
-          if (eventType === 'token' && data.text) {
-            assembled += data.text;
-            setStreamingTutorReply(assembled);
-          } else if (eventType === 'error') {
-            throw new Error(data.error || 'Tutor stream interrupted.');
-          }
+      if (buffer.trim()) {
+        for (const block of buffer.replace(/\r\n/g, '\n').split('\n\n')) {
+          processSseBlock(block);
         }
       }
 

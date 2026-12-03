@@ -412,7 +412,21 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
       return;
     }
 
-    const mime = file.type || (file.name.endsWith('.md') ? 'text/markdown' : 'text/plain');
+    const lowerName = file.name.toLowerCase();
+    const inferredMime = lowerName.endsWith('.pdf')
+      ? 'application/pdf'
+      : lowerName.endsWith('.png')
+        ? 'image/png'
+        : lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')
+          ? 'image/jpeg'
+          : lowerName.endsWith('.webp')
+            ? 'image/webp'
+            : lowerName.endsWith('.gif')
+              ? 'image/gif'
+              : lowerName.endsWith('.md')
+                ? 'text/markdown'
+                : 'text/plain';
+    const mime = file.type || inferredMime;
     if (!ACCEPTED_TYPES.has(mime.toLowerCase())) {
       setContFileError(
         `Unsupported file type (${mime || file.name}). Upload a PNG, JPG, WEBP, PDF, TXT, or Markdown file.`

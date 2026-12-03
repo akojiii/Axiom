@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { randomInt } from 'crypto';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -12,7 +12,7 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const MODEL_NAME = 'gemini-4-hydrogen';
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -46,14 +46,100 @@ function writeSseEvent(res: express.Response, eventName: string, payload: unknow
   res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
 }
 
-function classifyGeminiError(error: unknown): { status: number; message: string } {
-  const rawMessage = error instanceof Error ? error.message : String(error);
-  const lower = rawMessage.toLowerCase();
+function extractCleanErrorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  let current = raw.trim();
 
-  if (lower.includes('api_key_invalid') || lower.includes('permission_denied') || lower.includes('403') || lower.includes('401')) {
+  // Unwrap nested JSON error payloads returned by @google/genai when present
+  for (let depth = 0; depth < 3; depth += 1) {
+    if (!current.startsWith('{')) break;
+    try {
+      const parsed = JSON.parse(current) as {
+        error?: { message?: string } | string;
+        message?: string;
+      };
+      if (typeof parsed.error === 'object' && parsed.error?.message) {
+        current = parsed.error.message.trim();
+        continue;
+      }
+      if (typeof parsed.error === 'string') {
+        current = parsed.error.trim();
+        continue;
+      }
+      if (typeof parsed.message === 'string') {
+        current = parsed.message.trim();
+        continue;
+      }
+    } catch {
+      break;
+    }
+    break;
+  }
+
+  return current;
+}
+
+function isRetryableGeminiError(error: unknown): boolean {
+  const raw = error instanceof Error ? error.message : String(error);
+  const lower = raw.toLowerCase();
+  return (
+    lower.includes('503') ||
+    lower.includes('unavailable') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('429') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('econnreset') ||
+    lower.includes('etimedout') ||
+    lower.includes('fetch failed') ||
+    lower.includes('socket hang up') ||
+    lower.includes('empty response') ||
+    lower.includes('unexpected end of json')
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseGeminiJson<T>(raw: string): T {
+  let cleaned = raw.trim();
+  if (!cleaned) {
+    throw new Error('Model returned an empty response.');
+  }
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+  return JSON.parse(cleaned) as T;
+}
+
+function classifyGeminiError(error: unknown): { status: number; message: string } {
+  const cleanMessage = extractCleanErrorMessage(error);
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const lower = `${rawMessage} ${cleanMessage}`.toLowerCase();
+
+  if (
+    lower.includes('api_key_invalid') ||
+    lower.includes('permission_denied') ||
+    lower.includes('403') ||
+    lower.includes('401') ||
+    lower.includes('gemini_api_key is not configured')
+  ) {
     return {
       status: 403,
       message: 'API key rejected or missing. Please verify your GEMINI_API_KEY in Settings > Secrets.',
+    };
+  }
+  if (
+    lower.includes('503') ||
+    lower.includes('unavailable') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded')
+  ) {
+    return {
+      status: 503,
+      message:
+        'The Gemini AI service is temporarily experiencing high demand. Please wait a few seconds and try again.',
     };
   }
   if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
@@ -68,9 +154,20 @@ function classifyGeminiError(error: unknown): { status: number; message: string 
       message: 'Requested Gemini model is unavailable. Please verify model configuration.',
     };
   }
+  if (
+    lower.includes('unexpected end of json') ||
+    lower.includes('empty response') ||
+    error instanceof SyntaxError
+  ) {
+    return {
+      status: 502,
+      message:
+        'The AI response was interrupted before finishing. Please try again (or use fewer questions for very large decks).',
+    };
+  }
   return {
     status: 500,
-    message: rawMessage || 'Failed to communicate with the Gemini AI tutor service.',
+    message: cleanMessage || 'Failed to communicate with the Gemini AI tutor service.',
   };
 }
 
@@ -280,7 +377,21 @@ async function startServer() {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
+
+    let clientDisconnected = false;
+    res.on('close', () => {
+      if (!res.writableFinished) {
+        clientDisconnected = true;
+      }
+    });
+
+    const keepAliveTimer = setInterval(() => {
+      if (!clientDisconnected && !res.writableEnded) {
+        res.write(': keepalive\n\n');
+      }
+    }, 8000);
 
     try {
       const ai = getGeminiClient();
@@ -323,48 +434,7 @@ async function startServer() {
 
       parts.push({ text: instructionPrompt });
 
-      const stream = await ai.models.generateContentStream({
-        model: MODEL_NAME,
-        contents: [{ role: 'user', parts }],
-        config: {
-          systemInstruction: QUIZ_SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: QUIZ_RESPONSE_SCHEMA,
-        },
-      });
-
-      let fullText = '';
-      let lastNotifiedStage = 'analyzing';
-
-      for await (const chunk of stream) {
-        const delta = chunk.text ?? '';
-        if (!delta) continue;
-        fullText += delta;
-
-        let stage = lastNotifiedStage;
-        let message = 'Reading lecture material and extracting core STEM concepts...';
-
-        if (fullText.length > 600 && lastNotifiedStage === 'analyzing') {
-          stage = 'formulating';
-          message = 'Formulating targeted STEM practice questions and distractors...';
-        } else if (fullText.length > 1800 && lastNotifiedStage !== 'verifying') {
-          stage = 'verifying';
-          message = 'Verifying step-by-step mathematical derivations...';
-        } else if (stage === 'formulating') {
-          message = 'Formulating targeted STEM practice questions and distractors...';
-        } else if (stage === 'verifying') {
-          message = 'Verifying step-by-step mathematical derivations...';
-        }
-
-        lastNotifiedStage = stage;
-        writeSseEvent(res, 'progress', {
-          stage,
-          message,
-          chars: fullText.length,
-        });
-      }
-
-      const parsed = JSON.parse(fullText.trim()) as {
+      type ParsedQuizPayload = {
         is_valid_stem_input: boolean;
         rejection_reason?: string;
         deck_title?: string;
@@ -375,10 +445,10 @@ async function startServer() {
           question_type?: string;
           prompt: string;
           options?: string[];
-          correct_answer: string;
+          correct_answer?: string;
           acceptable_answers?: string[];
-          hint: string;
-          key_concept: string;
+          hint?: string;
+          key_concept?: string;
           step_by_step_explanation?: Array<{
             step_title: string;
             detail: string;
@@ -386,6 +456,79 @@ async function startServer() {
           }>;
         }>;
       };
+
+      const maxAttempts = 3;
+      let parsed: ParsedQuizPayload | null = null;
+      let lastError: unknown = null;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        if (clientDisconnected) return;
+
+        try {
+          const stream = await ai.models.generateContentStream({
+            model: MODEL_NAME,
+            contents: [{ role: 'user', parts }],
+            config: {
+              systemInstruction: QUIZ_SYSTEM_INSTRUCTION,
+              responseMimeType: 'application/json',
+              responseSchema: QUIZ_RESPONSE_SCHEMA,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+            },
+          });
+
+          let fullText = '';
+          let lastNotifiedStage = 'analyzing';
+
+          for await (const chunk of stream) {
+            if (clientDisconnected) return;
+            const delta = chunk.text ?? '';
+            if (!delta) continue;
+            fullText += delta;
+
+            let stage = lastNotifiedStage;
+            let message = 'Reading lecture material and extracting core STEM concepts...';
+
+            if (fullText.length > 600 && lastNotifiedStage === 'analyzing') {
+              stage = 'formulating';
+              message = 'Formulating targeted STEM practice questions and distractors...';
+            } else if (fullText.length > 1800 && lastNotifiedStage !== 'verifying') {
+              stage = 'verifying';
+              message = 'Verifying step-by-step mathematical derivations...';
+            } else if (stage === 'formulating') {
+              message = 'Formulating targeted STEM practice questions and distractors...';
+            } else if (stage === 'verifying') {
+              message = 'Verifying step-by-step mathematical derivations...';
+            }
+
+            lastNotifiedStage = stage;
+            writeSseEvent(res, 'progress', {
+              stage,
+              message,
+              chars: fullText.length,
+            });
+          }
+
+          parsed = parseGeminiJson<ParsedQuizPayload>(fullText);
+          break;
+        } catch (err) {
+          lastError = err;
+          if (attempt < maxAttempts && isRetryableGeminiError(err) && !clientDisconnected) {
+            const backoffMs = 1500 * attempt;
+            writeSseEvent(res, 'progress', {
+              stage: 'analyzing',
+              message: `AI service is busy — retrying automatically (attempt ${attempt + 1} of ${maxAttempts})...`,
+              chars: 0,
+            });
+            await sleep(backoffMs);
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      if (!parsed) {
+        throw lastError ?? new Error('Unable to generate quiz.');
+      }
 
       if (!parsed.is_valid_stem_input || !parsed.questions || parsed.questions.length === 0) {
         writeSseEvent(res, 'rejected', {
@@ -415,14 +558,15 @@ async function startServer() {
           ? q.options.filter(Boolean).map(stripOptionPrefix)
           : [];
         const shuffledOptions = isShort ? [] : shuffleOptions(cleanOptions);
+        const rawCorrect = typeof q.correct_answer === 'string' ? q.correct_answer : cleanOptions[0] ?? '';
         const cleanCorrectAnswer = isShort
-          ? q.correct_answer.trim()
-          : stripOptionPrefix(q.correct_answer);
+          ? rawCorrect.trim()
+          : stripOptionPrefix(rawCorrect);
 
         return {
           id: q.id || `q-${idx + 1}`,
           questionType: isShort ? 'short_answer' : 'multiple_choice',
-          prompt: q.prompt,
+          prompt: q.prompt ?? '',
           options: shuffledOptions,
           correctAnswer: cleanCorrectAnswer,
           acceptableAnswers: Array.isArray(q.acceptable_answers) ? q.acceptable_answers : [],
@@ -455,13 +599,22 @@ async function startServer() {
         questions: normalizedQuestions,
       };
 
-      writeSseEvent(res, 'complete', { deck });
-      res.end();
+      if (!clientDisconnected) {
+        writeSseEvent(res, 'complete', { deck });
+        res.end();
+      }
     } catch (error) {
       console.error('Quiz generation error:', error);
-      const { message } = classifyGeminiError(error);
-      writeSseEvent(res, 'error', { error: message });
-      res.end();
+      if (!clientDisconnected && !res.writableEnded) {
+        const { message } = classifyGeminiError(error);
+        writeSseEvent(res, 'error', { error: message });
+        res.end();
+      }
+    } finally {
+      clearInterval(keepAliveTimer);
+      if (!res.writableEnded) {
+        res.end();
+      }
     }
   });
 
@@ -478,6 +631,7 @@ async function startServer() {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
     try {
@@ -520,18 +674,32 @@ async function startServer() {
         .filter(Boolean)
         .join('\n\n');
 
-      const stream = await ai.models.generateContentStream({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
-        },
-      });
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        let emittedAny = false;
+        try {
+          const stream = await ai.models.generateContentStream({
+            model: MODEL_NAME,
+            contents: prompt,
+            config: {
+              systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          });
 
-      for await (const chunk of stream) {
-        const text = chunk.text ?? '';
-        if (text) {
-          writeSseEvent(res, 'token', { text });
+          for await (const chunk of stream) {
+            const text = chunk.text ?? '';
+            if (text) {
+              emittedAny = true;
+              writeSseEvent(res, 'token', { text });
+            }
+          }
+          break;
+        } catch (err) {
+          if (!emittedAny && attempt < 2 && isRetryableGeminiError(err)) {
+            await sleep(1200);
+            continue;
+          }
+          throw err;
         }
       }
 
@@ -703,17 +871,31 @@ Analyze the student's complete exam performance carefully:
         `\nQuestion-by-Question Attempt & Tries Data:\n${resultsBreakdown}`,
       ].join('\n');
 
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-          systemInstruction: STUDY_NOTES_SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: STUDY_NOTES_SCHEMA,
-        },
-      });
+      let responseText = '';
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          const response = await ai.models.generateContent({
+            model: MODEL_NAME,
+            contents: prompt,
+            config: {
+              systemInstruction: STUDY_NOTES_SYSTEM_INSTRUCTION,
+              responseMimeType: 'application/json',
+              responseSchema: STUDY_NOTES_SCHEMA,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+            },
+          });
+          responseText = response.text ?? '';
+          break;
+        } catch (err) {
+          if (attempt < 2 && isRetryableGeminiError(err)) {
+            await sleep(1200);
+            continue;
+          }
+          throw err;
+        }
+      }
 
-      const parsed = JSON.parse((response.text ?? '').trim()) as {
+      const parsed = parseGeminiJson<{
         doc_title: string;
         overall_assessment: string;
         weak_areas?: Array<{
@@ -730,7 +912,7 @@ Analyze the student's complete exam performance carefully:
         }>;
         personalized_bullet_points?: string[];
         practice_next_steps?: string[];
-      };
+      }>(responseText);
 
       const notes = {
         docTitle: parsed.doc_title || `${body.deck.title || 'STEM'} — Study Notes`,
