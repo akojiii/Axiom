@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { LibraryView } from './components/LibraryView.tsx';
 import { MasteryView } from './components/MasteryView.tsx';
@@ -339,82 +340,93 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-[#202124]">
-      <TopBar
-        activeView={activeView}
-        onNavigate={setActiveView}
-        onNewQuiz={handleNewQuiz}
-        hasActiveDeck={Boolean(activeDeck)}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen flex flex-col google-ambient-canvas text-[#1F1F1F]">
+        <TopBar
+          activeView={activeView}
+          onNavigate={setActiveView}
+          onNewQuiz={handleNewQuiz}
+          hasActiveDeck={Boolean(activeDeck)}
+        />
 
-      <div className="flex-1">
-        {activeView === 'studio' && (
-          <StudioView
-            notesText={notesText}
-            onChangeNotesText={setNotesText}
-            uploadedFile={uploadedFile}
-            onChangeUploadedFile={setUploadedFile}
-            questionCount={questionCount}
-            onChangeQuestionCount={setQuestionCount}
-            difficulty={difficulty}
-            onChangeDifficulty={setDifficulty}
-            focusMode={focusMode}
-            onChangeFocusMode={setFocusMode}
-            conceptualPercentage={conceptualPercentage}
-            onChangeConceptualPercentage={setConceptualPercentage}
-            maxAttempts={userSettings.maxAttempts}
-            onChangeMaxAttempts={handleChangeMaxAttempts}
-            isGenerating={isGenerating}
-            progress={progress}
-            errorMessage={errorMessage}
-            onClearError={() => setErrorMessage(null)}
-            onGenerate={handleGenerateQuiz}
-          />
-        )}
+        <div className="flex-1">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeView}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activeView === 'studio' && (
+                <StudioView
+                  notesText={notesText}
+                  onChangeNotesText={setNotesText}
+                  uploadedFile={uploadedFile}
+                  onChangeUploadedFile={setUploadedFile}
+                  questionCount={questionCount}
+                  onChangeQuestionCount={setQuestionCount}
+                  difficulty={difficulty}
+                  onChangeDifficulty={setDifficulty}
+                  focusMode={focusMode}
+                  onChangeFocusMode={setFocusMode}
+                  conceptualPercentage={conceptualPercentage}
+                  onChangeConceptualPercentage={setConceptualPercentage}
+                  maxAttempts={userSettings.maxAttempts}
+                  onChangeMaxAttempts={handleChangeMaxAttempts}
+                  isGenerating={isGenerating}
+                  progress={progress}
+                  errorMessage={errorMessage}
+                  onClearError={() => setErrorMessage(null)}
+                  onGenerate={handleGenerateQuiz}
+                />
+              )}
 
-        {activeView === 'practice' && (
-          <PracticeView
-            deck={activeDeck}
-            attemptRecord={activeDeck ? attemptRecords[activeDeck.id] ?? null : null}
-            maxAttempts={userSettings.maxAttempts}
-            onChangeMaxAttempts={handleChangeMaxAttempts}
-            initialQuestionIndex={activeQuestionIndex}
-            sessionSourceFile={activeDeck ? sessionSourceFiles[activeDeck.id] ?? null : null}
-            isGenerating={isGenerating}
-            generationProgress={progress}
-            generationError={errorMessage}
-            onClearGenerationError={() => setErrorMessage(null)}
-            onGenerateContinuationQuiz={runQuizGeneration}
-            onUpdateAttempt={handleUpdateAttempt}
-            onSaveAttemptRecordMeta={handleSaveAttemptRecordMeta}
-            onRetakeDeck={handleRetakeDeck}
-            onGoToStudio={handleNewQuiz}
-            onGoToLibrary={() => setActiveView('library')}
-          />
-        )}
+              {activeView === 'practice' && (
+                <PracticeView
+                  deck={activeDeck}
+                  attemptRecord={activeDeck ? attemptRecords[activeDeck.id] ?? null : null}
+                  maxAttempts={userSettings.maxAttempts}
+                  onChangeMaxAttempts={handleChangeMaxAttempts}
+                  initialQuestionIndex={activeQuestionIndex}
+                  sessionSourceFile={activeDeck ? sessionSourceFiles[activeDeck.id] ?? null : null}
+                  isGenerating={isGenerating}
+                  generationProgress={progress}
+                  generationError={errorMessage}
+                  onClearGenerationError={() => setErrorMessage(null)}
+                  onGenerateContinuationQuiz={runQuizGeneration}
+                  onUpdateAttempt={handleUpdateAttempt}
+                  onSaveAttemptRecordMeta={handleSaveAttemptRecordMeta}
+                  onRetakeDeck={handleRetakeDeck}
+                  onGoToStudio={handleNewQuiz}
+                  onGoToLibrary={() => setActiveView('library')}
+                />
+              )}
 
-        {activeView === 'library' && (
-          <LibraryView
-            decks={decks}
-            attemptRecords={attemptRecords}
-            onOpenDeck={handleOpenDeck}
-            onRetakeDeck={handleRetakeDeck}
-            onDeleteDeck={handleDeleteDeck}
-            onGoToStudio={() => setActiveView('studio')}
-          />
-        )}
+              {activeView === 'library' && (
+                <LibraryView
+                  decks={decks}
+                  attemptRecords={attemptRecords}
+                  onOpenDeck={handleOpenDeck}
+                  onRetakeDeck={handleRetakeDeck}
+                  onDeleteDeck={handleDeleteDeck}
+                  onGoToStudio={() => setActiveView('studio')}
+                />
+              )}
 
-        {activeView === 'mastery' && (
-          <MasteryView
-            decks={decks}
-            attemptRecords={attemptRecords}
-            onOpenQuestion={handleOpenDeck}
-            onGoToStudio={() => setActiveView('studio')}
-          />
-        )}
-      </div>
+              {activeView === 'mastery' && (
+                <MasteryView
+                  decks={decks}
+                  attemptRecords={attemptRecords}
+                  onOpenQuestion={handleOpenDeck}
+                  onGoToStudio={() => setActiveView('studio')}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
-      <footer className="border-t border-[#DADCE0] bg-white mt-12">
+        <footer className="border-t border-[#E1E5EC] bg-white/80 backdrop-blur-xs mt-12">
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5F6368]">
           <p>Axiom Tutor · UN SDG 4: Quality Education — Automated STEM Practice &amp; Tutoring</p>
           <div className="flex items-center gap-5">
@@ -443,5 +455,6 @@ export default function App() {
         </div>
       </footer>
     </div>
+    </MotionConfig>
   );
 }

@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   XCircle,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useEffect, useRef, useState } from 'react';
 import type {
   GenerationProgress,
@@ -107,8 +108,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   if (!deck) {
     return (
       <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-16">
-        <div className="rounded-xl border border-[#DADCE0] bg-white p-10 text-center space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center mx-auto">
+        <div className="rounded-xl surface-card p-10 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#E8F0FE] to-[#D2E3FC] text-[#0B57D0] flex items-center justify-center mx-auto shadow-xs">
             <BookOpen className="w-6 h-6" />
           </div>
           <h1 className="font-display text-2xl font-semibold text-[#202124]">
@@ -121,14 +122,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             <button
               type="button"
               onClick={onGoToStudio}
-              className="bg-[#1A73E8] hover:bg-[#1765CC] text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
+              className="btn-google-primary text-white text-sm font-medium px-5 py-2.5 rounded-lg"
             >
               Go to Studio
             </button>
             <button
               type="button"
               onClick={onGoToLibrary}
-              className="border border-[#DADCE0] hover:bg-[#F1F3F4] text-[#202124] text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
+              className="border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-[#202124] text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
             >
               Browse Library
             </button>
@@ -354,10 +355,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               }
 
               return (
-                <button
+                <motion.button
                   key={q.id}
                   type="button"
                   role="tab"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
                   aria-selected={isCurrent}
                   aria-label={`Question ${idx + 1}${
                     solvedCorrect ? ' (Correct)' : solvedWrong ? ' (Needs review)' : ''
@@ -366,28 +370,31 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     setShowEndScreen(false);
                     setQuestionIndex(idx);
                   }}
-                  className={`w-9 h-9 rounded-lg border text-xs font-medium tabular-nums transition-all ${classes}`}
+                  className={`w-9 h-9 rounded-lg border text-xs font-medium tabular-nums transition-colors ${classes}`}
                 >
                   {idx + 1}
-                </button>
+                </motion.button>
               );
             })}
 
             {allCompleted && (
-              <button
+              <motion.button
                 type="button"
                 role="tab"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                transition={{ duration: 0.14 }}
                 aria-selected={showEndScreen}
                 onClick={() => setShowEndScreen(true)}
-                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition-all whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
                   showEndScreen
-                    ? 'bg-[#1A73E8] border-[#1A73E8] text-white ring-2 ring-[#1A73E8] ring-offset-1'
-                    : 'bg-[#E8F0FE] border-[#AECBFA] text-[#174EA6] hover:bg-[#D2E3FC]'
+                    ? 'bg-gradient-to-r from-[#1A73E8] to-[#0B57D0] border-[#1A73E8] text-white ring-2 ring-[#1A73E8] ring-offset-1 shadow-xs'
+                    : 'bg-gradient-to-r from-[#EEF4FF] to-[#E8F0FE] border-[#AECBFA] text-[#0B57D0] hover:border-[#8AB4F8]'
                 }`}
               >
                 <Award className="w-3.5 h-3.5" />
                 End Screen
-              </button>
+              </motion.button>
             )}
           </div>
 
@@ -408,37 +415,45 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       </div>
 
       {/* Collapsible Quiz Settings Bar */}
-      {showSettings && (
-        <section className="rounded-xl border border-[#DADCE0] bg-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-sm font-semibold text-[#202124]">
-              Quiz Attempt Settings
-            </h2>
-            <p className="text-xs text-[#5F6368] mt-0.5">
-              Choose how many chances you get on a wrong answer before the correct solution is revealed.
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#F1F3F4] rounded-lg shrink-0">
-            {([1, 2, 3] as const).map((chances) => {
-              const active = maxAttempts === chances;
-              return (
-                <button
-                  key={chances}
-                  type="button"
-                  onClick={() => onChangeMaxAttempts(chances)}
-                  className={`py-1.5 px-3 text-xs font-medium rounded-md transition-colors tabular-nums whitespace-nowrap ${
-                    active
-                      ? 'bg-white text-[#1A73E8] shadow-xs'
-                      : 'text-[#5F6368] hover:text-[#202124]'
-                  }`}
-                >
-                  {chances} {chances === 1 ? 'Chance' : 'Chances'}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <AnimatePresence initial={false}>
+        {showSettings && (
+          <motion.section
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-xl surface-card px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div>
+              <h2 className="font-display text-sm font-semibold text-[#202124]">
+                Quiz Attempt Settings
+              </h2>
+              <p className="text-xs text-[#5F6368] mt-0.5">
+                Choose how many chances you get on a wrong answer before the correct solution is revealed.
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#F1F3F4] rounded-lg shrink-0">
+              {([1, 2, 3] as const).map((chances) => {
+                const active = maxAttempts === chances;
+                return (
+                  <button
+                    key={chances}
+                    type="button"
+                    onClick={() => onChangeMaxAttempts(chances)}
+                    className={`py-1.5 px-3 text-xs font-medium rounded-md transition-colors tabular-nums whitespace-nowrap ${
+                      active
+                        ? 'bg-white text-[#1A73E8] shadow-xs'
+                        : 'text-[#5F6368] hover:text-[#202124]'
+                    }`}
+                  >
+                    {chances} {chances === 1 ? 'Chance' : 'Chances'}
+                  </button>
+                );
+              })}
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {/* Post-Exam End Screen OR Active Question Workspace */}
       {allCompleted && showEndScreen ? (
@@ -471,14 +486,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         <>
           {/* Compact banner while reviewing old questions after exam completion */}
           {allCompleted && (
-            <section className="rounded-xl border border-[#AECBFA] bg-[#E8F0FE]/60 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <section className="rounded-xl border border-[#AECBFA] bg-gradient-to-r from-[#EEF4FF] via-[#F4F8FF] to-[#EEF9F2] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
               <p className="text-xs sm:text-sm text-[#174EA6] font-medium">
                 You have finished all {deck.questions.length} questions. Review any step-by-step derivation or return to the End Screen for personalized study notes and Google Docs export.
               </p>
               <button
                 type="button"
                 onClick={() => setShowEndScreen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1A73E8] hover:bg-[#1765CC] text-xs font-medium text-white transition-colors shrink-0 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg btn-google-primary text-xs font-medium text-white shrink-0 whitespace-nowrap"
               >
                 <Award className="w-3.5 h-3.5" />
                 Back to End Screen
@@ -489,13 +504,25 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           {/* Main 2-Column Practice Stage */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* Left: Active Question */}
-        <section className="lg:col-span-7 rounded-xl border border-[#DADCE0] bg-white p-6 sm:p-7 space-y-6">
+        <section className="lg:col-span-7 rounded-xl surface-card p-6 sm:p-7">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={question.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="space-y-6"
+            >
           <div className="flex items-center justify-between gap-4">
             <p className="text-xs font-medium text-[#5F6368] tabular-nums">
               Question {questionIndex + 1} of {deck.questions.length} · {question.keyConcept}
             </p>
             {isChecked && (
-              <span
+              <motion.span
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                 className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                   activeAttempt?.isCorrect ? 'text-[#137333]' : 'text-[#C5221F]'
                 }`}
@@ -511,7 +538,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     Needs Review
                   </>
                 )}
-              </span>
+              </motion.span>
             )}
           </div>
 
@@ -529,15 +556,15 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 const wasTriedWrong = wrongAnswers.some((w) => normalizeAnswerText(w) === normOption);
 
                 let cardStyle =
-                  'border-[#DADCE0] bg-white hover:border-[#AECBFA] hover:bg-[#F8FBFF] text-[#202124]';
+                  'border-[#DADCE0] bg-white hover:border-[#AECBFA] hover:bg-gradient-to-r hover:from-[#F8FBFF] hover:to-[#F3F8FF] text-[#202124]';
                 let letterStyle = 'bg-[#F1F3F4] text-[#5F6368]';
 
                 if (isChecked) {
                   if (isCorrectOpt) {
-                    cardStyle = 'border-[#81C995] bg-[#E6F4EA]/75 text-[#0D652D]';
+                    cardStyle = 'border-[#81C995] bg-gradient-to-r from-[#E6F4EA] to-[#F2FBF5] text-[#0D652D] shadow-xs';
                     letterStyle = 'bg-[#137333] text-white';
                   } else if (isSelected && !isCorrectOpt) {
-                    cardStyle = 'border-[#F28B82] bg-[#FCE8E6]/75 text-[#A50E0E]';
+                    cardStyle = 'border-[#F28B82] bg-gradient-to-r from-[#FCE8E6] to-[#FFF4F3] text-[#A50E0E]';
                     letterStyle = 'bg-[#C5221F] text-white';
                   } else if (wasTriedWrong) {
                     cardStyle = 'border-[#F6AEA9] bg-[#FCE8E6]/35 text-[#A50E0E]/80';
@@ -549,22 +576,27 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   cardStyle = 'border-[#F6AEA9] bg-[#FCE8E6]/40 text-[#A50E0E]/75 cursor-not-allowed';
                   letterStyle = 'bg-[#FCE8E6] text-[#C5221F]';
                 } else if (isSelected) {
-                  cardStyle = 'border-[#1A73E8] bg-[#E8F0FE]/60 text-[#174EA6]';
-                  letterStyle = 'bg-[#1A73E8] text-white';
+                  cardStyle = 'border-[#1A73E8] bg-gradient-to-r from-[#EDF4FF] to-[#F4F8FF] text-[#174EA6] shadow-xs';
+                  letterStyle = 'bg-gradient-to-br from-[#1A73E8] to-[#0B57D0] text-white';
                 }
 
+                const interactive = !isChecked && !wasTriedWrong;
+
                 return (
-                  <button
+                  <motion.button
                     key={`${question.id}-opt-${optIdx}`}
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
-                    disabled={isChecked || wasTriedWrong}
+                    disabled={!interactive}
+                    whileHover={interactive ? { y: -1 } : undefined}
+                    whileTap={interactive ? { scale: 0.992 } : undefined}
+                    transition={{ duration: 0.14 }}
                     onClick={() => setDraftAnswer(option)}
                     className={`w-full text-left flex items-start gap-3.5 rounded-xl border px-4 py-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73E8] ${cardStyle}`}
                   >
                     <span
-                      className={`w-6 h-6 rounded-md text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 ${letterStyle}`}
+                      className={`w-6 h-6 rounded-md text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${letterStyle}`}
                     >
                       {OPTION_LETTERS[optIdx] ?? optIdx + 1}
                     </span>
@@ -583,7 +615,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     {isChecked && isSelected && !isCorrectOpt && (
                       <XCircle className="w-4 h-4 text-[#C5221F] shrink-0 mt-1" />
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -602,7 +634,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 }}
                 disabled={isChecked}
                 placeholder="Type your numeric value or simplified expression..."
-                className="w-full rounded-lg border border-[#DADCE0] px-4 py-3 text-sm font-mono text-[#202124] focus:outline-none focus:border-[#1A73E8] focus:ring-2 focus:ring-[#E8F0FE] disabled:bg-[#F8F9FA]"
+                className="w-full rounded-lg border border-[#DADCE0] px-4 py-3 text-sm font-mono text-[#202124] focus:outline-none focus:border-[#1A73E8] focus:ring-2 focus:ring-[#E8F0FE] disabled:bg-[#F8F9FA] transition-shadow"
               />
               {isChecked && !activeAttempt?.isCorrect && (
                 <p className="text-xs text-[#137333] font-medium">
@@ -613,33 +645,47 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           )}
 
           {/* Second-Chance / Retry Feedback Notice */}
-          {!isChecked && attemptsUsed > 0 && remainingChances > 0 && (
-            <div
-              role="status"
-              className="rounded-xl border border-[#FDE293] bg-[#FEF7E0]/80 px-4 py-3 flex items-start gap-2.5"
-            >
-              <AlertCircle className="w-4 h-4 text-[#B06000] shrink-0 mt-0.5" />
-              <div className="text-xs sm:text-[13px] text-[#3C4043] leading-relaxed">
-                <span className="font-semibold text-[#B06000]">Not quite — try again. </span>
-                <span className="tabular-nums">
-                  You have {remainingChances} {remainingChances === 1 ? 'chance' : 'chances'} remaining before the correct answer is revealed.
-                </span>
-              </div>
-            </div>
-          )}
+          <AnimatePresence>
+            {!isChecked && attemptsUsed > 0 && remainingChances > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                role="status"
+                className="rounded-xl border border-[#FDE293] bg-gradient-to-r from-[#FEF7E0] to-[#FFFDF5] px-4 py-3 flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-[#B06000] shrink-0 mt-0.5" />
+                <div className="text-xs sm:text-[13px] text-[#3C4043] leading-relaxed">
+                  <span className="font-semibold text-[#B06000]">Not quite — try again. </span>
+                  <span className="tabular-nums">
+                    You have {remainingChances} {remainingChances === 1 ? 'chance' : 'chances'} remaining before the correct answer is revealed.
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Hint Box */}
-          {activeAttempt?.revealedHint && (
-            <div className="rounded-xl border border-[#FDE293] bg-[#FEF7E0]/75 px-4 py-3.5 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B06000]">
-                <Lightbulb className="w-3.5 h-3.5" />
-                <span>Guided Hint</span>
-              </div>
-              <p className="text-sm text-[#3C4043] leading-relaxed">
-                <MathText text={question.hint} />
-              </p>
-            </div>
-          )}
+          <AnimatePresence>
+            {activeAttempt?.revealedHint && (
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="rounded-xl border border-[#FDE293] bg-gradient-to-r from-[#FEF7E0] to-[#FFFBF0] px-4 py-3.5 space-y-1"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B06000]">
+                  <Lightbulb className="w-3.5 h-3.5" />
+                  <span>Guided Hint</span>
+                </div>
+                <p className="text-sm text-[#3C4043] leading-relaxed">
+                  <MathText text={question.hint} />
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Bottom Controls */}
           <div className="pt-2 border-t border-[#F1F3F4] flex flex-wrap items-center justify-between gap-3">
@@ -649,7 +695,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   type="button"
                   onClick={handleCheckAnswer}
                   disabled={!draftAnswer.trim()}
-                  className="bg-[#1A73E8] hover:bg-[#1765CC] disabled:bg-[#DADCE0] disabled:text-[#80868B] text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors whitespace-nowrap"
+                  className="btn-google-primary disabled:text-[#80868B] text-white text-sm font-medium px-5 py-2.5 rounded-lg whitespace-nowrap"
                 >
                   Check Answer
                 </button>
@@ -657,7 +703,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               <button
                 type="button"
                 onClick={handleToggleHint}
-                className="inline-flex items-center gap-1.5 border border-[#DADCE0] hover:bg-[#F1F3F4] text-[#3C4043] text-xs font-medium px-3.5 py-2.5 rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-[#3C4043] text-xs font-medium px-3.5 py-2.5 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Lightbulb className="w-3.5 h-3.5 text-[#B06000]" />
                 {activeAttempt?.revealedHint ? 'Hide Hint' : 'Show Hint'}
@@ -669,7 +715,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 type="button"
                 disabled={questionIndex === 0}
                 onClick={() => setQuestionIndex((i) => Math.max(0, i - 1))}
-                className="inline-flex items-center gap-1 border border-[#DADCE0] hover:bg-[#F1F3F4] disabled:opacity-40 text-[#3C4043] text-xs font-medium px-3 py-2 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1 border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] disabled:opacity-40 text-[#3C4043] text-xs font-medium px-3 py-2 rounded-lg transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Previous
@@ -678,7 +724,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowEndScreen(true)}
-                  className="inline-flex items-center gap-1.5 bg-[#1A73E8] hover:bg-[#1765CC] text-white text-xs font-medium px-4 py-2 rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 btn-google-primary text-white text-xs font-medium px-4 py-2 rounded-lg whitespace-nowrap"
                 >
                   <Award className="w-3.5 h-3.5" />
                   Finish Exam &amp; View End Screen
@@ -690,7 +736,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   onClick={() =>
                     setQuestionIndex((i) => Math.min(deck.questions.length - 1, i + 1))
                   }
-                  className="inline-flex items-center gap-1 border border-[#DADCE0] hover:bg-[#F1F3F4] disabled:opacity-40 text-[#3C4043] text-xs font-medium px-3 py-2 rounded-lg transition-colors"
+                  className="inline-flex items-center gap-1 border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] disabled:opacity-40 text-[#3C4043] text-xs font-medium px-3 py-2 rounded-lg transition-colors"
                 >
                   Next
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -698,71 +744,99 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               )}
             </div>
           </div>
+            </motion.div>
+          </AnimatePresence>
         </section>
 
         {/* Right: Step-by-Step Derivation & Always-Available AI Tutor */}
         <aside className="lg:col-span-5 space-y-5">
-          {!isSolutionVisible ? (
-            <div className="rounded-xl border border-[#DADCE0] bg-white p-6 space-y-3">
-              <h2 className="font-display text-base font-semibold text-[#202124]">
-                Step-by-Step Derivation
-              </h2>
-              <p className="text-sm text-[#5F6368] leading-relaxed">
-                Submit your answer to unlock the full derivation for{' '}
-                <span className="font-medium text-[#202124]">{question.keyConcept}</span>, or ask the AI Tutor below for guidance while you work.
-              </p>
-              <div className="pt-1 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRevealedSolutionOnly((prev) => ({ ...prev, [question.id]: true }))
-                  }
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1A73E8] hover:underline"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  Reveal solution early
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-[#DADCE0] bg-white overflow-hidden">
-              <div className="px-6 py-4 border-b border-[#F1F3F4] flex items-center justify-between">
+          <AnimatePresence mode="wait">
+            {!isSolutionVisible ? (
+              <motion.div
+                key={`${question.id}-locked`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="rounded-xl surface-card p-6 space-y-3"
+              >
                 <h2 className="font-display text-base font-semibold text-[#202124]">
                   Step-by-Step Derivation
                 </h2>
-                <span className="text-xs text-[#5F6368] tabular-nums">
-                  {question.stepByStepExplanation.length} steps
-                </span>
-              </div>
+                <p className="text-sm text-[#5F6368] leading-relaxed">
+                  Submit your answer to unlock the full derivation for{' '}
+                  <span className="font-medium text-[#202124]">{question.keyConcept}</span>, or ask the AI Tutor below for guidance while you work.
+                </p>
+                <div className="pt-1 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRevealedSolutionOnly((prev) => ({ ...prev, [question.id]: true }))
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1A73E8] hover:underline"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Reveal solution early
+                  </button>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`${question.id}-unlocked`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="rounded-xl surface-card overflow-hidden"
+              >
+                <div className="px-6 py-4 border-b border-[#F1F3F4] bg-gradient-to-r from-[#F6F9FF] via-white to-[#F4FBF6] flex items-center justify-between">
+                  <h2 className="font-display text-base font-semibold text-[#202124]">
+                    Step-by-Step Derivation
+                  </h2>
+                  <span className="text-xs text-[#5F6368] tabular-nums">
+                    {question.stepByStepExplanation.length} steps
+                  </span>
+                </div>
 
-              <div className="p-6 space-y-5">
-                {question.stepByStepExplanation.map((step, idx) => (
-                  <div key={`${question.id}-step-${idx}`} className="space-y-2">
-                    <div className="flex items-baseline gap-2.5">
-                      <span className="font-mono text-xs font-semibold text-[#1A73E8] tabular-nums shrink-0">
-                        {String(idx + 1).padStart(2, '0')}.
-                      </span>
-                      <h3 className="text-sm font-semibold text-[#202124]">
-                        {step.stepTitle}
-                      </h3>
-                    </div>
-                    <p className="text-[13.5px] text-[#3C4043] leading-relaxed pl-7">
-                      <MathText text={step.detail} />
-                    </p>
-                    {step.formula && (
-                      <div className="pl-7">
-                        <FormulaBlock formula={step.formula} />
+                <div className="p-6 space-y-5">
+                  {question.stepByStepExplanation.map((step, idx) => (
+                    <motion.div
+                      key={`${question.id}-step-${idx}`}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.18,
+                        delay: Math.min(idx * 0.04, 0.24),
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      className="space-y-2"
+                    >
+                      <div className="flex items-baseline gap-2.5">
+                        <span className="font-mono text-xs font-semibold text-[#1A73E8] tabular-nums shrink-0">
+                          {String(idx + 1).padStart(2, '0')}.
+                        </span>
+                        <h3 className="text-sm font-semibold text-[#202124]">
+                          {step.stepTitle}
+                        </h3>
                       </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+                      <p className="text-[13.5px] text-[#3C4043] leading-relaxed pl-7">
+                        <MathText text={step.detail} />
+                      </p>
+                      {step.formula && (
+                        <div className="pl-7">
+                          <FormulaBlock formula={step.formula} />
+                        </div>
+                      )}
+                    </motion.div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Always-available Socratic AI Tutor */}
-          <div className="rounded-xl border border-[#DADCE0] bg-white overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#F1F3F4]">
+          <div className="rounded-xl surface-card overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#F1F3F4] bg-gradient-to-r from-[#F8FAFD] via-white to-[#F3F8FF]">
               <h3 className="font-display text-sm font-semibold text-[#202124]">
                 Ask AI Tutor
               </h3>
@@ -773,7 +847,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               </p>
             </div>
 
-            <div className="bg-[#F8F9FA] p-5 space-y-4">
+            <div className="bg-[#F8FAFD] p-5 space-y-4">
               {/* Context-aware quick starters */}
               {(activeAttempt?.followUpMessages ?? []).length === 0 && !isTutorStreaming && (
                 <div className="flex flex-wrap gap-2">
@@ -793,7 +867,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       key={quick}
                       type="button"
                       onClick={() => handleAskTutor(quick)}
-                      className="text-xs text-[#1A73E8] bg-white hover:bg-[#E8F0FE] border border-[#DADCE0] hover:border-[#AECBFA] rounded-lg px-3 py-1.5 transition-colors text-left"
+                      className="text-xs text-[#0B57D0] bg-white hover:bg-[#EDF4FF] border border-[#DADCE0] hover:border-[#AECBFA] rounded-lg px-3 py-1.5 transition-colors text-left shadow-2xs"
                     >
                       {quick}
                     </button>
@@ -805,12 +879,15 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               {((activeAttempt?.followUpMessages ?? []).length > 0 || isTutorStreaming) && (
                 <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
                   {(activeAttempt?.followUpMessages ?? []).map((msg) => (
-                    <div
+                    <motion.div
                       key={msg.id}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                       className={`rounded-xl px-4 py-3 text-[13.5px] leading-relaxed ${
                         msg.role === 'user'
-                          ? 'bg-[#E8F0FE] text-[#174EA6] ml-6'
-                          : 'bg-white border border-[#DADCE0] text-[#202124] mr-2'
+                          ? 'bg-gradient-to-r from-[#E8F0FE] to-[#EDF4FF] text-[#174EA6] ml-6'
+                          : 'bg-white border border-[#DADCE0] text-[#202124] mr-2 shadow-2xs'
                       }`}
                     >
                       <p className="text-[11px] font-medium mb-1 opacity-75">
@@ -819,11 +896,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       <div className="whitespace-pre-wrap">
                         <MathText text={msg.content} />
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
 
                   {isTutorStreaming && (
-                    <div className="rounded-xl bg-white border border-[#DADCE0] px-4 py-3 text-[13.5px] leading-relaxed text-[#202124] mr-2">
+                    <div className="rounded-xl bg-white border border-[#AECBFA] px-4 py-3 text-[13.5px] leading-relaxed text-[#202124] mr-2 shadow-2xs">
                       <p className="text-[11px] font-medium text-[#1A73E8] mb-1 flex items-center gap-1.5">
                         <Loader2 className="w-3 h-3 animate-spin" />
                         <span>Axiom Tutor is typing...</span>
@@ -862,14 +939,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       ? 'Ask about any step or formula...'
                       : 'Share your step or ask for a hint without spoiling...'
                   }
-                  className="flex-1 bg-white border border-[#DADCE0] rounded-lg px-3.5 py-2 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:border-[#1A73E8]"
+                  className="flex-1 bg-white border border-[#DADCE0] rounded-lg px-3.5 py-2 text-sm text-[#202124] placeholder:text-[#80868B] focus:outline-none focus:border-[#1A73E8] focus:ring-2 focus:ring-[#E8F0FE]"
                 />
                 <button
                   type="button"
                   onClick={() => handleAskTutor()}
                   disabled={!tutorInput.trim() || isTutorStreaming}
                   aria-label="Send message to AI Tutor"
-                  className="bg-[#1A73E8] hover:bg-[#1765CC] disabled:bg-[#DADCE0] text-white p-2.5 rounded-lg transition-colors shrink-0"
+                  className="btn-google-primary disabled:text-[#80868B] text-white p-2.5 rounded-lg shrink-0"
                 >
                   <Send className="w-4 h-4" />
                 </button>

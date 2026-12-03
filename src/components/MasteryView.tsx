@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   TrendingUp,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import React, { useMemo } from 'react';
 import type { QuizAttemptRecord, QuizDeck, QuizQuestion } from '../types/quiz.ts';
 import { MathText } from '../utils/mathFormat.tsx';
@@ -116,7 +117,7 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
       return {
         label: 'Proficient',
         colorClass: 'text-[#137333]',
-        barClass: 'bg-[#137333]',
+        barClass: 'bg-gradient-to-r from-[#34A853] to-[#137333]',
         icon: CheckCircle2,
       };
     }
@@ -124,14 +125,14 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
       return {
         label: 'Developing',
         colorClass: 'text-[#B06000]',
-        barClass: 'bg-[#E37400]',
+        barClass: 'bg-gradient-to-r from-[#FBBC04] to-[#E37400]',
         icon: TrendingUp,
       };
     }
     return {
       label: 'Needs Practice',
       colorClass: 'text-[#C5221F]',
-      barClass: 'bg-[#C5221F]',
+      barClass: 'bg-gradient-to-r from-[#EA4335] to-[#C5221F]',
       icon: AlertTriangle,
     };
   };
@@ -150,27 +151,58 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
       {/* 4-Card KPI Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Quizzes Saved', value: analytics.totalDecks.toString(), sub: `${analytics.completedDecks} completed` },
-          { label: 'Questions Solved', value: analytics.totalAnswered.toString(), sub: `${analytics.totalCorrect} correct` },
-          { label: 'Overall Accuracy', value: analytics.totalAnswered > 0 ? `${analytics.overallAccuracy}%` : '—', sub: 'Across solved items' },
-          { label: 'STEM Subjects', value: analytics.subjectCount.toString(), sub: 'Active study areas' },
-        ].map((kpi) => (
-          <div
+          {
+            label: 'Quizzes Saved',
+            value: analytics.totalDecks.toString(),
+            sub: `${analytics.completedDecks} completed`,
+            tint: 'from-[#F3F8FF] to-white',
+            valueColor: 'text-[#0B57D0]',
+          },
+          {
+            label: 'Questions Solved',
+            value: analytics.totalAnswered.toString(),
+            sub: `${analytics.totalCorrect} correct`,
+            tint: 'from-[#F2FBF5] to-white',
+            valueColor: 'text-[#137333]',
+          },
+          {
+            label: 'Overall Accuracy',
+            value: analytics.totalAnswered > 0 ? `${analytics.overallAccuracy}%` : '—',
+            sub: 'Across solved items',
+            tint: 'from-[#FFFBF0] to-white',
+            valueColor: 'text-[#202124]',
+          },
+          {
+            label: 'STEM Subjects',
+            value: analytics.subjectCount.toString(),
+            sub: 'Active study areas',
+            tint: 'from-[#F8FAFD] to-white',
+            valueColor: 'text-[#202124]',
+          },
+        ].map((kpi, idx) => (
+          <motion.div
             key={kpi.label}
-            className="rounded-xl border border-[#DADCE0] bg-white p-5 space-y-1.5"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.2,
+              delay: idx * 0.04,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+            className={`rounded-xl surface-card bg-gradient-to-br ${kpi.tint} p-5 space-y-1.5`}
           >
             <p className="text-xs font-medium text-[#5F6368]">{kpi.label}</p>
-            <p className="font-display text-2xl sm:text-3xl font-semibold text-[#202124] tabular-nums">
+            <p className={`font-display text-2xl sm:text-3xl font-semibold ${kpi.valueColor} tabular-nums`}>
               {kpi.value}
             </p>
             <p className="text-xs text-[#5F6368] tabular-nums">{kpi.sub}</p>
-          </div>
+          </motion.div>
         ))}
       </section>
 
       {analytics.totalDecks === 0 ? (
-        <div className="rounded-xl border border-[#DADCE0] bg-white p-12 text-center space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center mx-auto">
+        <div className="rounded-xl surface-card p-12 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#E8F0FE] to-[#D2E3FC] text-[#0B57D0] flex items-center justify-center mx-auto shadow-xs">
             <Award className="w-6 h-6" />
           </div>
           <h2 className="font-display text-lg font-semibold text-[#202124]">
@@ -182,7 +214,7 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
           <button
             type="button"
             onClick={onGoToStudio}
-            className="bg-[#1A73E8] hover:bg-[#1765CC] text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
+            className="btn-google-primary text-white text-sm font-medium px-5 py-2.5 rounded-lg"
           >
             Open Studio
           </button>
@@ -190,14 +222,17 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           {/* Subject Mastery Breakdown */}
-          <section className="lg:col-span-7 rounded-xl border border-[#DADCE0] bg-white p-6 space-y-5">
+          <section className="lg:col-span-7 rounded-xl surface-card p-6 space-y-5">
             <h2 className="font-display text-base font-semibold text-[#202124]">
               Accuracy by STEM Subject
             </h2>
             <div className="space-y-4">
-              {analytics.subjectStats.map((item) => {
+              {analytics.subjectStats.map((item, idx) => {
                 const tier = getMasteryTier(item.accuracyPercent, item.answeredCount);
                 const TierIcon = tier.icon;
+                const scaleTarget =
+                  item.answeredCount > 0 ? Math.max(0.06, item.accuracyPercent / 100) : 0;
+
                 return (
                   <div
                     key={item.subjectArea}
@@ -222,11 +257,15 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
                     </div>
 
                     <div className="h-2 w-full bg-[#F1F3F4] rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${tier.barClass}`}
-                        style={{
-                          width: `${item.answeredCount > 0 ? Math.max(6, item.accuracyPercent) : 0}%`,
+                      <motion.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: scaleTarget }}
+                        transition={{
+                          duration: 0.55,
+                          delay: Math.min(idx * 0.06, 0.25),
+                          ease: [0.16, 1, 0.3, 1],
                         }}
+                        className={`h-full w-full origin-left rounded-full ${tier.barClass}`}
                       />
                     </div>
                   </div>
@@ -236,7 +275,7 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
           </section>
 
           {/* Concepts to Revisit */}
-          <section className="lg:col-span-5 rounded-xl border border-[#DADCE0] bg-white p-6 space-y-4">
+          <section className="lg:col-span-5 rounded-xl surface-card p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-base font-semibold text-[#202124]">
                 Questions to Revisit
@@ -257,7 +296,7 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
                 {analytics.missedItems.slice(0, 6).map((item) => (
                   <div
                     key={`${item.deck.id}-${item.question.id}`}
-                    className="rounded-lg border border-[#E8EAED] bg-[#F8F9FA] p-4 space-y-2"
+                    className="rounded-lg surface-card-interactive bg-gradient-to-r from-[#F8FAFD] to-white p-4 space-y-2"
                   >
                     <p className="text-xs font-medium text-[#5F6368]">
                       {item.deck.subjectArea} · {item.question.keyConcept}

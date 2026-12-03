@@ -23,6 +23,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useEffect, useRef, useState } from 'react';
 import type {
   DifficultyLevel,
@@ -462,18 +463,20 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Exam Summary & Post-Exam Actions */}
-      <section className="rounded-xl border border-[#DADCE0] bg-white p-6 sm:p-7 space-y-6">
+      <section className="rounded-xl surface-card bg-gradient-to-br from-[#F3F8FF] via-white to-[#F2FBF5] p-6 sm:p-7 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start gap-4">
             <div
-              className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
-                scorePercent >= 70 ? 'bg-[#E6F4EA] text-[#137333]' : 'bg-[#FEF7E0] text-[#B06000]'
+              className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${
+                scorePercent >= 70
+                  ? 'bg-gradient-to-br from-[#E6F4EA] to-[#CEEAD6] text-[#137333]'
+                  : 'bg-gradient-to-br from-[#FEF7E0] to-[#FDE293]/75 text-[#B06000]'
               }`}
             >
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <p className="text-xs font-medium text-[#1A73E8]">
+              <p className="text-xs font-medium text-[#0B57D0]">
                 Practice Exam Completed · End Screen
               </p>
               <h2 className="font-display text-2xl font-semibold text-[#202124] tabular-nums">
@@ -489,7 +492,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
             <button
               type="button"
               onClick={() => onReviewQuestion(0)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#DADCE0] hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Review Questions
@@ -497,7 +500,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
             <button
               type="button"
               onClick={() => onRetakeDeck(deck.id)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#DADCE0] hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#202124] transition-colors whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Retake Quiz
@@ -505,7 +508,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
             <button
               type="button"
               onClick={onGoToLibrary}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#DADCE0] hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors whitespace-nowrap"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               Study Library
@@ -513,7 +516,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
             <button
               type="button"
               onClick={handleOpenContinuationBuilder}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#1A73E8] hover:bg-[#1765CC] text-xs font-medium text-white transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg btn-google-primary text-xs font-medium text-white whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Create Another Quiz
@@ -522,26 +525,26 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
         </div>
 
         {/* 4 Summary Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#F1F3F4]">
-          <div className="rounded-lg border border-[#E8EAED] bg-[#F8F9FA] px-4 py-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#E8EAED]">
+          <div className="rounded-lg border border-[#D2E3FC] bg-gradient-to-br from-[#F3F8FF] to-white px-4 py-3">
             <p className="text-xs text-[#5F6368]">Final Accuracy</p>
-            <p className="font-display text-xl font-semibold text-[#202124] tabular-nums mt-0.5">
+            <p className="font-display text-xl font-semibold text-[#0B57D0] tabular-nums mt-0.5">
               {scorePercent}%
             </p>
           </div>
-          <div className="rounded-lg border border-[#E8EAED] bg-[#F8F9FA] px-4 py-3">
+          <div className="rounded-lg border border-[#CEEAD6] bg-gradient-to-br from-[#F2FBF5] to-white px-4 py-3">
             <p className="text-xs text-[#5F6368]">1st-Try Mastery</p>
             <p className="font-display text-xl font-semibold text-[#137333] tabular-nums mt-0.5">
               {firstTryCount}/{totalQuestions}
             </p>
           </div>
-          <div className="rounded-lg border border-[#E8EAED] bg-[#F8F9FA] px-4 py-3">
+          <div className="rounded-lg border border-[#FDE293] bg-gradient-to-br from-[#FFFBF0] to-white px-4 py-3">
             <p className="text-xs text-[#5F6368]">Solved on Retry</p>
             <p className="font-display text-xl font-semibold text-[#B06000] tabular-nums mt-0.5">
               {retriedCorrectCount}/{totalQuestions}
             </p>
           </div>
-          <div className="rounded-lg border border-[#E8EAED] bg-[#F8F9FA] px-4 py-3">
+          <div className="rounded-lg border border-[#F6AEA9]/70 bg-gradient-to-br from-[#FFF7F6] to-white px-4 py-3">
             <p className="text-xs text-[#5F6368]">Missed Questions</p>
             <p className="font-display text-xl font-semibold text-[#C5221F] tabular-nums mt-0.5">
               {missedCount}/{totalQuestions}
@@ -553,9 +556,9 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
       {/* Inline "Create Another Quiz · Continue with Same Notes" Panel in End Screen Tab */}
       <section
         ref={continuationSectionRef}
-        className="rounded-xl border border-[#DADCE0] bg-white overflow-hidden"
+        className="rounded-xl surface-card overflow-hidden"
       >
-        <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="px-6 py-4 bg-gradient-to-r from-[#F8FAFD] via-white to-[#F3F8FF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2 text-xs font-medium text-[#1A73E8]">
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -574,7 +577,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
               type="button"
               onClick={onGoToStudio}
               disabled={isGenerating}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DADCE0] hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors whitespace-nowrap disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors whitespace-nowrap disabled:opacity-50"
             >
               Start Fresh in Studio
             </button>
@@ -582,10 +585,10 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
               type="button"
               onClick={() => setShowContinuationBuilder((prev) => !prev)}
               aria-expanded={showContinuationBuilder}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                 showContinuationBuilder
-                  ? 'border-[#1A73E8] bg-[#E8F0FE] text-[#174EA6]'
-                  : 'border-[#1A73E8] bg-[#1A73E8] hover:bg-[#1765CC] text-white'
+                  ? 'border border-[#1A73E8] bg-[#E8F0FE] text-[#174EA6]'
+                  : 'btn-google-primary text-white'
               }`}
             >
               <span>
@@ -600,9 +603,16 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
           </div>
         </div>
 
-        {showContinuationBuilder && (
-          <div className="border-t border-[#F1F3F4] bg-[#F8F9FA] p-6 space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <AnimatePresence initial={false}>
+          {showContinuationBuilder && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="border-t border-[#F1F3F4] bg-[#F8FAFD] p-6 space-y-6"
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left: Editable & Expandable Lecture Notes + Optional Attachment */}
               <div className="lg:col-span-7 space-y-4">
                 <div className="rounded-xl border border-[#DADCE0] bg-white overflow-hidden">
@@ -1005,10 +1015,10 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                   <div
                     role="status"
                     aria-live="polite"
-                    className="rounded-lg border border-[#AECBFA] bg-[#F8FBFF] px-3.5 py-3 space-y-2"
+                    className="rounded-lg border border-[#AECBFA] bg-gradient-to-br from-[#F3F8FF] via-[#F8FBFF] to-[#F4FBF7] px-3.5 py-3 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-[#174EA6]">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#0B57D0]">
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                         <span>{generationProgress.message}</span>
                       </span>
@@ -1016,9 +1026,9 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                         {generationProgress.chars.toLocaleString()} chars
                       </span>
                     </div>
-                    <div className="h-1.5 w-full bg-[#E8F0FE] rounded-full overflow-hidden">
+                    <div className="h-1.5 w-full bg-[#E8F0FE] rounded-full overflow-hidden progress-shimmer-track">
                       <div
-                        className="h-full bg-[#1A73E8] transition-all duration-300 rounded-full"
+                        className="h-full bg-gradient-to-r from-[#4285F4] via-[#1A73E8] to-[#34A853] transition-all duration-300 rounded-full progress-shimmer-bar"
                         style={{
                           width: `${Math.min(94, 24 + currentStageIndex * 32)}%`,
                         }}
@@ -1032,7 +1042,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                     type="button"
                     onClick={handleGenerateContinuation}
                     disabled={isGenerating || (!contNotesText.trim() && !contFile)}
-                    className="flex-1 inline-flex items-center justify-center gap-2 bg-[#1A73E8] hover:bg-[#1765CC] disabled:bg-[#DADCE0] disabled:text-[#80868B] text-white text-xs sm:text-sm font-medium py-2.5 px-4 rounded-lg transition-colors whitespace-nowrap"
+                    className="flex-1 inline-flex items-center justify-center gap-2 btn-google-primary disabled:text-[#80868B] text-white text-xs sm:text-sm font-medium py-2.5 px-4 rounded-lg whitespace-nowrap"
                   >
                     {isGenerating ? (
                       <>
@@ -1050,21 +1060,22 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                     type="button"
                     onClick={() => setShowContinuationBuilder(false)}
                     disabled={isGenerating}
-                    className="px-3.5 py-2.5 rounded-lg border border-[#DADCE0] hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors disabled:opacity-50"
+                    className="px-3.5 py-2.5 rounded-lg border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors disabled:opacity-50"
                   >
                     Cancel
                   </button>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* Main 2-Column End Screen Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* Left: Personalized Study Notes & Google Docs Export */}
-        <section className="lg:col-span-7 rounded-xl border border-[#DADCE0] bg-white p-6 sm:p-7 space-y-6">
+        <section className="lg:col-span-7 rounded-xl surface-card p-6 sm:p-7 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#F1F3F4] pb-5">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-xs font-medium text-[#1A73E8]">
@@ -1106,14 +1117,14 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
             <div
               role="status"
               aria-live="polite"
-              className="rounded-xl border border-[#AECBFA] bg-[#E8F0FE]/55 px-4 py-3.5 space-y-2.5"
+              className="rounded-xl border border-[#AECBFA] bg-gradient-to-br from-[#F3F8FF] via-[#F8FBFF] to-[#F4FBF7] px-4 py-3.5 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="inline-flex items-center gap-2 font-medium text-[#174EA6]">
+                <span className="inline-flex items-center gap-2 font-medium text-[#0B57D0]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                   <span>{notesProgress.message || 'Generating personalized study notes...'}</span>
                 </span>
-                <span className="font-mono font-semibold text-[#174EA6] tabular-nums shrink-0">
+                <span className="font-mono font-semibold text-[#0B57D0] tabular-nums shrink-0">
                   {notesProgress.percent}%
                 </span>
               </div>
@@ -1123,10 +1134,10 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={notesProgress.percent}
-                className="w-full h-2 rounded-full bg-[#D2E3FC] overflow-hidden"
+                className="w-full h-2 rounded-full bg-[#D2E3FC] overflow-hidden progress-shimmer-track"
               >
                 <div
-                  className="h-full rounded-full bg-[#1A73E8] transition-all duration-500 ease-out"
+                  className="h-full rounded-full bg-gradient-to-r from-[#4285F4] via-[#1A73E8] to-[#34A853] transition-all duration-500 ease-out progress-shimmer-bar"
                   style={{ width: `${notesProgress.percent}%` }}
                 />
               </div>
@@ -1134,8 +1145,8 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
           )}
 
           {!studyNotes ? (
-            <div className="rounded-xl border border-dashed border-[#DADCE0] bg-[#F8F9FA] p-6 sm:p-8 text-center space-y-4">
-              <div className="w-11 h-11 rounded-xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center mx-auto">
+            <div className="rounded-xl border border-dashed border-[#AECBFA] bg-gradient-to-br from-[#F8FAFD] via-white to-[#F3F8FF] p-6 sm:p-8 text-center space-y-4">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#E8F0FE] to-[#D2E3FC] text-[#0B57D0] flex items-center justify-center mx-auto shadow-xs">
                 <FileText className="w-5 h-5" />
               </div>
               <div className="space-y-1 max-w-md mx-auto">
@@ -1151,7 +1162,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                 type="button"
                 onClick={handleGenerateNotes}
                 disabled={isGeneratingNotes}
-                className="inline-flex items-center gap-2 bg-[#1A73E8] hover:bg-[#1765CC] disabled:bg-[#DADCE0] text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
+                className="inline-flex items-center gap-2 btn-google-primary disabled:text-[#80868B] text-white text-sm font-medium px-5 py-2.5 rounded-lg"
               >
                 {isGeneratingNotes ? (
                   <>
@@ -1169,7 +1180,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
           ) : (
             <div className="space-y-6">
               {/* Google Docs Export & Account Bar */}
-              <div className="rounded-xl border border-[#DADCE0] bg-[#F8F9FA] p-4 sm:p-5 space-y-4">
+              <div className="rounded-xl border border-[#DADCE0] bg-gradient-to-br from-[#F8FAFD] to-[#F3F8FF]/60 p-4 sm:p-5 space-y-4">
                 <div className="space-y-1.5">
                   <label
                     htmlFor="google-doc-title"
@@ -1183,7 +1194,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                     value={docTitleInput}
                     onChange={(e) => setDocTitleInput(e.target.value)}
                     disabled={isSavingToDocs}
-                    className="w-full rounded-lg border border-[#DADCE0] bg-white px-3.5 py-2 text-sm font-medium text-[#202124] focus:outline-none focus:border-[#1A73E8]"
+                    className="w-full rounded-lg border border-[#DADCE0] bg-white px-3.5 py-2 text-sm font-medium text-[#202124] focus:outline-none focus:border-[#1A73E8] focus:ring-2 focus:ring-[#E8F0FE]"
                   />
                 </div>
 
@@ -1191,14 +1202,14 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                   <div
                     role="status"
                     aria-live="polite"
-                    className="rounded-lg border border-[#AECBFA] bg-white px-3.5 py-3 space-y-2"
+                    className="rounded-lg border border-[#AECBFA] bg-gradient-to-r from-white to-[#F3F8FF] px-3.5 py-3 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="inline-flex items-center gap-2 font-medium text-[#174EA6]">
+                      <span className="inline-flex items-center gap-2 font-medium text-[#0B57D0]">
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                         <span>{docsProgress.message || 'Connecting to Google Docs...'}</span>
                       </span>
-                      <span className="font-mono font-semibold text-[#174EA6] tabular-nums shrink-0">
+                      <span className="font-mono font-semibold text-[#0B57D0] tabular-nums shrink-0">
                         {docsProgress.percent}%
                       </span>
                     </div>
@@ -1208,10 +1219,10 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={docsProgress.percent}
-                      className="w-full h-2 rounded-full bg-[#E8EAED] overflow-hidden"
+                      className="w-full h-2 rounded-full bg-[#E8EAED] overflow-hidden progress-shimmer-track"
                     >
                       <div
-                        className="h-full rounded-full bg-[#1A73E8] transition-all duration-300 ease-out"
+                        className="h-full rounded-full bg-gradient-to-r from-[#4285F4] via-[#1A73E8] to-[#34A853] transition-all duration-300 ease-out progress-shimmer-bar"
                         style={{ width: `${docsProgress.percent}%` }}
                       />
                     </div>
@@ -1332,7 +1343,7 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
                         type="button"
                         onClick={() => setShowDocConfirmModal(true)}
                         disabled={isSavingToDocs || !docTitleInput.trim()}
-                        className="inline-flex items-center gap-2 bg-[#1A73E8] hover:bg-[#1765CC] disabled:bg-[#DADCE0] text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg transition-colors shrink-0 whitespace-nowrap"
+                        className="inline-flex items-center gap-2 btn-google-primary disabled:text-[#80868B] text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg shrink-0 whitespace-nowrap"
                       >
                         {isSavingToDocs ? (
                           <>
@@ -1471,8 +1482,8 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
         </section>
 
         {/* Right: Question-by-Question Tries & Navigation */}
-        <aside className="lg:col-span-5 rounded-xl border border-[#DADCE0] bg-white overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#F1F3F4] flex items-center justify-between">
+        <aside className="lg:col-span-5 rounded-xl surface-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#F1F3F4] bg-gradient-to-r from-[#F8FAFD] via-white to-[#F3F8FF] flex items-center justify-between">
             <div>
               <h3 className="font-display text-base font-semibold text-[#202124]">
                 Question Breakdown &amp; Tries
@@ -1556,52 +1567,64 @@ export const EndScreenView: React.FC<EndScreenViewProps> = ({
       </div>
 
       {/* Confirmation Modal before Creating Google Doc */}
-      {showDocConfirmModal && studyNotes && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-gdoc-title"
-          className="fixed inset-0 z-50 bg-[#202124]/45 backdrop-blur-[1px] flex items-center justify-center p-4"
-        >
-          <div className="w-full max-w-md rounded-xl border border-[#DADCE0] bg-white p-6 space-y-4 shadow-lg">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5" />
+      <AnimatePresence>
+        {showDocConfirmModal && studyNotes && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-gdoc-title"
+            className="fixed inset-0 z-50 bg-[#202124]/45 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 4 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-md rounded-xl border border-[#DADCE0] bg-white p-6 space-y-4 shadow-xl"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#E8F0FE] to-[#D2E3FC] text-[#0B57D0] flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 id="confirm-gdoc-title" className="font-display text-base font-semibold text-[#202124]">
+                    Save Study Notes to Google Docs?
+                  </h3>
+                  <p className="text-xs text-[#5F6368] leading-relaxed">
+                    This will create a new document in your Google Docs account ({googleUser?.email || 'signed-in account'}) containing your personalized weak-area diagnosis, bulleted revision points, and question try breakdown.
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1">
-                <h3 id="confirm-gdoc-title" className="font-display text-base font-semibold text-[#202124]">
-                  Save Study Notes to Google Docs?
-                </h3>
-                <p className="text-xs text-[#5F6368] leading-relaxed">
-                  This will create a new document in your Google Docs account ({googleUser?.email || 'signed-in account'}) containing your personalized weak-area diagnosis, bulleted revision points, and question try breakdown.
-                </p>
+
+              <div className="rounded-lg border border-[#E8EAED] bg-[#F8FAFD] px-3.5 py-2.5 text-xs space-y-1">
+                <p className="text-[#5F6368]">Document Title:</p>
+                <p className="font-medium text-[#202124]">{docTitleInput.trim() || studyNotes.docTitle}</p>
               </div>
-            </div>
 
-            <div className="rounded-lg border border-[#E8EAED] bg-[#F8F9FA] px-3.5 py-2.5 text-xs space-y-1">
-              <p className="text-[#5F6368]">Document Title:</p>
-              <p className="font-medium text-[#202124]">{docTitleInput.trim() || studyNotes.docTitle}</p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDocConfirmModal(false)}
-                className="px-4 py-2 rounded-lg border border-[#DADCE0] hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmSaveToGoogleDocs}
-                className="px-4 py-2 rounded-lg bg-[#1A73E8] hover:bg-[#1765CC] text-xs font-medium text-white transition-colors"
-              >
-                Confirm &amp; Create Google Doc
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDocConfirmModal(false)}
+                  className="px-4 py-2 rounded-lg border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-xs font-medium text-[#3C4043] transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmSaveToGoogleDocs}
+                  className="px-4 py-2 rounded-lg btn-google-primary text-xs font-medium text-white"
+                >
+                  Confirm &amp; Create Google Doc
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

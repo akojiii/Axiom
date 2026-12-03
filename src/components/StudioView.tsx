@@ -9,6 +9,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useRef, useState } from 'react';
 import { SAMPLE_LECTURE_DECKS } from '../data/sampleLectures.ts';
 import type {
@@ -154,8 +155,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <p className="text-xs font-medium text-[#1A73E8] mb-2">
           SDG 4 · Quality Education · STEM Practice Studio
         </p>
-        <h1 className="font-display text-3xl sm:text-[36px] font-semibold tracking-tight text-[#202124] leading-[1.15] text-balance">
-          Turn lecture notes into guided STEM practice quizzes
+        <h1 className="font-display text-3xl sm:text-[38px] font-semibold tracking-tight text-[#1F1F1F] leading-[1.15] text-balance">
+          Turn lecture notes into{' '}
+          <span className="bg-gradient-to-r from-[#1A73E8] via-[#0B57D0] to-[#1E8E3E] bg-clip-text text-transparent">
+            guided STEM practice quizzes
+          </span>
         </h1>
         <p className="mt-2.5 text-[15px] leading-relaxed text-[#5F6368] max-w-2xl">
           Paste formulas and concepts or upload photos and PDFs of your notes. Axiom Tutor builds targeted questions with step-by-step derivations.
@@ -173,10 +177,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`rounded-xl border border-dashed transition-colors p-5 bg-white ${
+            className={`rounded-xl border border-dashed transition-all duration-200 p-5 ${
               isDragging
-                ? 'border-[#1A73E8] bg-[#E8F0FE]/40'
-                : 'border-[#DADCE0] hover:border-[#AECBFA]'
+                ? 'border-[#1A73E8] bg-gradient-to-br from-[#E8F0FE]/80 to-[#F3F8FF] scale-[1.01] shadow-sm'
+                : 'border-[#D2D7E0] bg-white hover:border-[#AECBFA] shadow-[0_1px_2px_rgba(60,64,67,0.04)]'
             }`}
           >
             <input
@@ -194,7 +198,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             {uploadedFile ? (
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#E8F0FE] to-[#D2E3FC] text-[#1A73E8] flex items-center justify-center shrink-0">
                     {uploadedFile.mimeType.startsWith('image/') ? (
                       <ImageIcon className="w-5 h-5" />
                     ) : (
@@ -223,7 +227,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             ) : (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-lg bg-[#F1F3F4] text-[#5F6368] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#F1F3F4] to-[#E8F0FE] text-[#1A73E8] flex items-center justify-center shrink-0">
                     <Upload className="w-5 h-5" />
                   </div>
                   <div>
@@ -261,7 +265,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           )}
 
           {/* Notes Editor */}
-          <div className="rounded-xl border border-[#DADCE0] bg-white overflow-hidden">
+          <div className="rounded-xl surface-card overflow-hidden transition-shadow duration-200 focus-within:border-[#1A73E8] focus-within:ring-2 focus-within:ring-[#E8F0FE]">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#F1F3F4]">
               <label
                 htmlFor="lecture-notes-input"
@@ -316,12 +320,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   type="button"
                   onClick={() => handleLoadSample(sample.id)}
                   disabled={isGenerating}
-                  className="text-left rounded-xl border border-[#DADCE0] bg-white hover:border-[#1A73E8] hover:bg-[#F8FBFF] p-4 transition-colors group disabled:opacity-50"
+                  className="text-left rounded-xl surface-card-interactive hover:bg-gradient-to-br hover:from-white hover:to-[#F3F8FF] p-4 group disabled:opacity-50"
                 >
                   <p className="text-xs text-[#5F6368] mb-1">
                     {sample.courseLabel} · {sample.recommendedDifficulty}
                   </p>
-                  <p className="font-display text-sm font-semibold text-[#202124] group-hover:text-[#1A73E8] leading-snug mb-1.5">
+                  <p className="font-display text-sm font-semibold text-[#202124] group-hover:text-[#1A73E8] leading-snug mb-1.5 transition-colors">
                     {sample.title}
                   </p>
                   <p className="text-xs text-[#5F6368] line-clamp-2 leading-relaxed">
@@ -335,7 +339,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Right Column: Quiz Parameters & Live Generation Status */}
         <aside className="lg:col-span-5 space-y-5">
-          <div className="rounded-xl border border-[#DADCE0] bg-white p-6 space-y-6">
+          <div className="rounded-xl surface-card p-6 space-y-6">
             <div>
               <h2 className="font-display text-base font-semibold text-[#202124]">
                 Quiz Configuration
@@ -452,14 +456,23 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   );
                 })}
               </div>
-              <p className="rounded-lg border border-[#E8EAED] bg-[#F8F9FA] px-3.5 py-2.5 text-xs text-[#5F6368] leading-relaxed">
-                {difficulty === 'Foundational' &&
-                  'Core definitions, single-step formula applications, and direct concept checks for building baseline confidence.'}
-                {difficulty === 'Exam Prep' &&
-                  'Multi-step derivations, realistic distractors, and unit or sign traps modeled after university exams.'}
-                {difficulty === 'Challenge' &&
-                  'Edge-case reasoning, combined concepts, and rigorous analytical problems for deep mastery testing.'}
-              </p>
+              <AnimatePresence mode="wait">
+                <motion.p
+                  key={difficulty}
+                  initial={{ opacity: 0, y: 3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -3 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="rounded-lg border border-[#E8EAED] bg-gradient-to-r from-[#F8FAFD] to-[#F3F8FF] px-3.5 py-2.5 text-xs text-[#5F6368] leading-relaxed"
+                >
+                  {difficulty === 'Foundational' &&
+                    'Core definitions, single-step formula applications, and direct concept checks for building baseline confidence.'}
+                  {difficulty === 'Exam Prep' &&
+                    'Multi-step derivations, realistic distractors, and unit or sign traps modeled after university exams.'}
+                  {difficulty === 'Challenge' &&
+                    'Edge-case reasoning, combined concepts, and rigorous analytical problems for deep mastery testing.'}
+                </motion.p>
+              </AnimatePresence>
             </div>
 
             {/* Question Focus */}
@@ -603,7 +616,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               type="button"
               onClick={onGenerate}
               disabled={isGenerating || (!notesText.trim() && !uploadedFile)}
-              className="w-full inline-flex items-center justify-center gap-2 bg-[#1A73E8] hover:bg-[#1765CC] active:bg-[#1557B0] disabled:bg-[#DADCE0] disabled:text-[#80868B] text-white text-sm font-medium py-3 px-5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#1A73E8]"
+              className="w-full inline-flex items-center justify-center gap-2 btn-google-primary disabled:text-[#80868B] text-white text-sm font-medium py-3 px-5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#1A73E8]"
             >
               {isGenerating ? (
                 <>
@@ -637,12 +650,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
           {/* Real-time Streaming Loader Card or Study Guide */}
           {isGenerating && progress ? (
-            <div
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               aria-live="polite"
-              className="rounded-xl border border-[#AECBFA] bg-[#F8FBFF] p-5 space-y-4"
+              className="rounded-xl border border-[#AECBFA] bg-gradient-to-br from-[#F3F8FF] via-[#F8FBFF] to-[#F4FBF7] p-5 space-y-4 shadow-[0_2px_10px_rgba(26,115,232,0.08)]"
             >
               <div className="flex items-center justify-between gap-4">
-                <span className="text-sm font-semibold text-[#174EA6]">
+                <span className="text-sm font-semibold text-[#0B57D0]">
                   Building Your Quiz
                 </span>
                 <span className="text-xs font-mono text-[#5F6368] tabular-nums">
@@ -650,9 +666,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </span>
               </div>
 
-              <div className="h-1.5 w-full bg-[#E8F0FE] rounded-full overflow-hidden">
+              <div className="h-2 w-full bg-[#E8F0FE] rounded-full overflow-hidden progress-shimmer-track">
                 <div
-                  className="h-full bg-[#1A73E8] transition-all duration-300 rounded-full"
+                  className="h-full bg-gradient-to-r from-[#4285F4] via-[#1A73E8] to-[#34A853] transition-all duration-300 rounded-full progress-shimmer-bar"
                   style={{
                     width: `${Math.min(94, 24 + currentStageIndex * 32)}%`,
                   }}
@@ -672,11 +688,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   return (
                     <div
                       key={step.key}
-                      className={`flex items-center gap-2.5 text-xs ${
+                      className={`flex items-center gap-2.5 text-xs transition-colors duration-200 ${
                         done
                           ? 'text-[#137333]'
                           : active
-                            ? 'text-[#1A73E8] font-medium'
+                            ? 'text-[#0B57D0] font-medium'
                             : 'text-[#80868B]'
                       }`}
                     >
@@ -694,9 +710,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
           ) : (
-            <div className="rounded-xl border border-[#DADCE0] bg-white p-5 space-y-3">
+            <div className="rounded-xl surface-card p-5 space-y-3">
               <div className="flex items-center gap-2 text-sm font-medium text-[#202124]">
                 <BookOpen className="w-4 h-4 text-[#1A73E8]" />
                 <span>How Axiom Tutor Works</span>

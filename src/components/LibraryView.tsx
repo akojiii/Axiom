@@ -9,6 +9,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useMemo, useState } from 'react';
 import type { QuizAttemptRecord, QuizDeck } from '../types/quiz.ts';
 
@@ -113,10 +114,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const isConfirmingDelete = pendingDeleteId === deck.id;
 
     return (
-      <article
+      <motion.article
         key={deck.id}
-        className={`rounded-xl border bg-white p-5 flex flex-col justify-between gap-5 ${
-          options?.nested ? 'border-[#DADCE0]' : 'border-[#DADCE0]'
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        className={`rounded-xl surface-card-interactive p-5 flex flex-col justify-between gap-5 ${
+          options?.nested ? 'border-[#DADCE0]' : 'border-[#E1E5EC]'
         }`}
       >
         <div className="space-y-2.5">
@@ -188,7 +192,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenDeck(deck.id, 0)}
-                  className="inline-flex items-center gap-1.5 bg-[#E8F0FE] hover:bg-[#D2E3FC] text-[#174EA6] text-xs font-medium px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 bg-gradient-to-r from-[#E8F0FE] to-[#EDF4FF] hover:from-[#D2E3FC] hover:to-[#E2ECFE] text-[#0B57D0] text-xs font-medium px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5" />
                   {answered > 0 ? 'Review' : 'Practice'}
@@ -197,7 +201,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onRetakeDeck(deck.id)}
-                    className="inline-flex items-center gap-1 border border-[#DADCE0] hover:bg-[#F1F3F4] text-[#3C4043] text-xs font-medium px-3 py-2 rounded-lg transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1 border border-[#DADCE0] bg-white hover:bg-[#F1F3F4] text-[#3C4043] text-xs font-medium px-3 py-2 rounded-lg transition-colors whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Retake
@@ -215,7 +219,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </div>
           )}
         </div>
-      </article>
+      </motion.article>
     );
   };
 
@@ -233,15 +237,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <button
           type="button"
           onClick={onGoToStudio}
-          className="bg-[#1A73E8] hover:bg-[#1765CC] text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors whitespace-nowrap self-start sm:self-auto"
+          className="btn-google-primary text-white text-sm font-medium px-4 py-2.5 rounded-lg whitespace-nowrap self-start sm:self-auto"
         >
           Generate New Deck
         </button>
       </div>
 
       {decks.length === 0 ? (
-        <div className="rounded-xl border border-[#DADCE0] bg-white p-12 text-center space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-[#E8F0FE] text-[#1A73E8] flex items-center justify-center mx-auto">
+        <div className="rounded-xl surface-card p-12 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#E8F0FE] to-[#D2E3FC] text-[#0B57D0] flex items-center justify-center mx-auto shadow-xs">
             <BookOpen className="w-6 h-6" />
           </div>
           <h2 className="font-display text-lg font-semibold text-[#202124]">
@@ -253,7 +257,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={onGoToStudio}
-            className="bg-[#1A73E8] hover:bg-[#1765CC] text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
+            className="btn-google-primary text-white text-sm font-medium px-5 py-2.5 rounded-lg"
           >
             Create Your First Quiz
           </button>
@@ -321,12 +325,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 return (
                   <section
                     key={group.groupId}
-                    className="md:col-span-2 lg:col-span-3 rounded-xl border border-[#AECBFA] bg-white overflow-hidden"
+                    className="md:col-span-2 lg:col-span-3 rounded-xl surface-card border-[#AECBFA] overflow-hidden"
                   >
-                    <div className="px-5 py-4 bg-[#F8FBFF] border-b border-[#E8EAED] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="px-5 py-4 bg-gradient-to-r from-[#F3F8FF] via-[#F8FBFF] to-[#F3FBF6] border-b border-[#E8EAED] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-[#5F6368] tabular-nums">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#1A73E8]">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B57D0]">
                             <Layers className="w-3.5 h-3.5" />
                             Exam Series
                           </span>
@@ -369,19 +373,27 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       </div>
                     </div>
 
-                    {!isCollapsed && (
-                      <div className="p-5 bg-[#F8F9FA]/60 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {group.decks.map((deck, idx) =>
-                          renderDeckCard(deck, {
-                            stepLabel:
-                              idx === 0 && !deck.parentDeckId
-                                ? `Exam 1 · Original`
-                                : `Exam ${idx + 1} · Follow-up`,
-                            nested: true,
-                          })
-                        )}
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {!isCollapsed && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          className="p-5 bg-[#F8FAFD] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+                        >
+                          {group.decks.map((deck, idx) =>
+                            renderDeckCard(deck, {
+                              stepLabel:
+                                idx === 0 && !deck.parentDeckId
+                                  ? `Exam 1 · Original`
+                                  : `Exam ${idx + 1} · Follow-up`,
+                              nested: true,
+                            })
+                          )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </section>
                 );
               })}
