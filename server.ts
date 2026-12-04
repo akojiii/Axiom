@@ -94,7 +94,9 @@ function isRetryableGeminiError(error: unknown): boolean {
     lower.includes('fetch failed') ||
     lower.includes('socket hang up') ||
     lower.includes('empty response') ||
-    lower.includes('unexpected end of json')
+    lower.includes('unexpected end of json') ||
+    lower.includes('timed out') ||
+    lower.includes('aborted')
   );
 }
 
@@ -163,6 +165,12 @@ function classifyGeminiError(error: unknown): { status: number; message: string 
       status: 502,
       message:
         'The AI response was interrupted before finishing. Please try again (or use fewer questions for very large decks).',
+    };
+  }
+  if (lower.includes('timed out') || lower.includes('aborted')) {
+    return {
+      status: 504,
+      message: 'The Gemini AI service took too long to respond. Please try again.',
     };
   }
   return {
@@ -633,6 +641,20 @@ async function startServer() {
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
+    res.write(': connected\n\n');
+
+    let clientDisconnected = false;
+    res.on('close', () => {
+      if (!res.writableFinished) {
+        clientDisconnected = true;
+      }
+    });
+
+    const keepAliveTimer = setInterval(() => {
+      if (!clientDisconnected && !res.writableEnded) {
+        res.write(': keepalive\n\n');
+      }
+    }, 6000);
 
     try {
       const ai = getGeminiClient();
@@ -674,42 +696,101 @@ async function startServer() {
         .filter(Boolean)
         .join('\n\n');
 
-      for (let attempt = 1; attempt <= 2; attempt += 1) {
-        let emittedAny = false;
-        try {
-          const stream = await ai.models.generateContentStream({
-            model: MODEL_NAME,
-            contents: prompt,
-            config: {
-              systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            },
-          });
+      let emittedAny = false;
 
-          for await (const chunk of stream) {
-            const text = chunk.text ?? '';
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        if (clientDisconnected) break;
+        const controller = new AbortController();
+        let timedOut = false;
+        // Abort if upstream stalls before emitting tokens (18s on stream, 28s on fallback)
+        let firstTokenTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, attempt === 1 ? 18000 : 28000);
+
+        const clearAttemptTimer = () => {
+          if (firstTokenTimer) {
+            clearTimeout(firstTokenTimer);
+            firstTokenTimer = null;
+          }
+        };
+
+        try {
+          if (attempt === 1) {
+            const stream = await ai.models.generateContentStream({
+              model: MODEL_NAME,
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              config: {
+                systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal: controller.signal,
+              },
+            });
+
+            for await (const chunk of stream) {
+              if (clientDisconnected) break;
+              const text = chunk.text ?? '';
+              if (text) {
+                if (!emittedAny) {
+                  clearAttemptTimer();
+                }
+                emittedAny = true;
+                writeSseEvent(res, 'token', { text });
+              }
+            }
+          } else {
+            // Non-streaming fallback if attempt 1 stalled or failed before emitting tokens
+            const response = await ai.models.generateContent({
+              model: MODEL_NAME,
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              config: {
+                systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal: controller.signal,
+              },
+            });
+            const text = (response.text ?? '').trim();
             if (text) {
               emittedAny = true;
               writeSseEvent(res, 'token', { text });
             }
           }
+
+          clearAttemptTimer();
+          if (!emittedAny && !clientDisconnected) {
+            throw new Error('Model returned an empty response.');
+          }
           break;
         } catch (err) {
-          if (!emittedAny && attempt < 2 && isRetryableGeminiError(err)) {
-            await sleep(1200);
+          clearAttemptTimer();
+          const retryable = timedOut || isRetryableGeminiError(err);
+          if (!emittedAny && attempt < 2 && retryable && !clientDisconnected) {
+            await sleep(800);
             continue;
+          }
+          if (timedOut) {
+            throw new Error('Tutor request timed out while waiting for Gemini.');
           }
           throw err;
         }
       }
 
-      writeSseEvent(res, 'done', { ok: true });
-      res.end();
+      if (!clientDisconnected && !res.writableEnded) {
+        writeSseEvent(res, 'done', { ok: true });
+        res.end();
+      }
     } catch (error) {
       console.error('Tutor ask error:', error);
-      const { message } = classifyGeminiError(error);
-      writeSseEvent(res, 'error', { error: message });
-      res.end();
+      if (!clientDisconnected && !res.writableEnded) {
+        const { message } = classifyGeminiError(error);
+        writeSseEvent(res, 'error', { error: message });
+        res.end();
+      }
+    } finally {
+      clearInterval(keepAliveTimer);
+      if (!res.writableEnded) {
+        res.end();
+      }
     }
   });
 

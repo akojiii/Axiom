@@ -84,6 +84,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [streamingTutorReply, setStreamingTutorReply] = useState('');
   const [tutorError, setTutorError] = useState<string | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const tutorAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setQuestionIndex(initialQuestionIndex);
@@ -91,6 +92,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   }, [deck?.id, initialQuestionIndex]);
 
   useEffect(() => {
+    if (tutorAbortRef.current) {
+      tutorAbortRef.current.abort('question-changed');
+      tutorAbortRef.current = null;
+    }
+    setIsTutorStreaming(false);
     if (!deck) return;
     const currentQ = deck.questions[questionIndex];
     if (!currentQ) return;
@@ -100,6 +106,15 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setTutorError(null);
     setStreamingTutorReply('');
   }, [deck?.id, questionIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (tutorAbortRef.current) {
+        tutorAbortRef.current.abort('unmount');
+        tutorAbortRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -233,10 +248,19 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setIsTutorStreaming(true);
     setStreamingTutorReply('');
 
+    const controller = new AbortController();
+    tutorAbortRef.current = controller;
+    let didTimeout = false;
+    const timeoutId = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort('timeout');
+    }, 50000);
+
     try {
       const response = await fetch('/api/tutor/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           question: {
             prompt: question.prompt,
@@ -318,10 +342,25 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         onUpdateAttempt(deck.id, question.id, {
           followUpMessages: [...updatedMessages, tutorMsg],
         });
+      } else {
+        setTutorError('The AI Tutor did not return a response. Please try again.');
       }
     } catch (err) {
-      setTutorError(err instanceof Error ? err.message : 'Failed to receive tutor response.');
+      if (controller.signal.aborted && !didTimeout) {
+        return;
+      }
+      setTutorError(
+        didTimeout
+          ? 'Tutor request timed out. Please try sending your question again.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to receive tutor response.'
+      );
     } finally {
+      window.clearTimeout(timeoutId);
+      if (tutorAbortRef.current === controller) {
+        tutorAbortRef.current = null;
+      }
       setIsTutorStreaming(false);
       setStreamingTutorReply('');
     }
